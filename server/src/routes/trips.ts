@@ -1,0 +1,11 @@
+import {Router} from 'express';
+import {z} from 'zod';
+import {prisma} from '../db';
+import {auth,AuthRequest} from '../middleware/auth';
+const r=Router();
+r.use(auth);
+r.get('/',async(req:AuthRequest,res)=>res.json(await prisma.trip.findMany({where:{userId:req.user!.id},include:{stops:{include:{destination:true},orderBy:[{day:'asc'},{position:'asc'}]}},orderBy:{createdAt:'desc'}})));
+r.post('/',async(req:AuthRequest,res)=>{try{const x=z.object({name:z.string().min(2),budget:z.number().int().nonnegative().optional(),startDate:z.string().optional(),endDate:z.string().optional()}).parse(req.body);const t=await prisma.trip.create({data:{userId:req.user!.id,name:x.name,budget:x.budget,startDate:x.startDate?new Date(x.startDate):undefined,endDate:x.endDate?new Date(x.endDate):undefined}});res.status(201).json(t)}catch{res.status(400).json({message:'Invalid trip data'})}});
+r.post('/:id/stops',async(req:AuthRequest,res)=>{try{const x=z.object({destinationId:z.string(),day:z.number().int().min(1),position:z.number().int().min(0).default(0),notes:z.string().max(1000).optional()}).parse(req.body);const trip=await prisma.trip.findFirst({where:{id:req.params.id,userId:req.user!.id}});if(!trip)return res.status(404).json({message:'Trip not found'});const stop=await prisma.tripStop.upsert({where:{tripId_destinationId:{tripId:trip.id,destinationId:x.destinationId}},update:{day:x.day,position:x.position,notes:x.notes},create:{tripId:trip.id,destinationId:x.destinationId,day:x.day,position:x.position,notes:x.notes},include:{destination:true}});res.status(201).json(stop)}catch{res.status(400).json({message:'Could not add destination to trip'})}});
+r.delete('/:id/stops/:stopId',async(req:AuthRequest,res)=>{const trip=await prisma.trip.findFirst({where:{id:req.params.id,userId:req.user!.id}});if(!trip)return res.status(404).json({message:'Trip not found'});await prisma.tripStop.deleteMany({where:{id:req.params.stopId,tripId:trip.id}});res.status(204).send()});
+export default r;

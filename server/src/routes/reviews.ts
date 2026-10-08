@@ -1,0 +1,4 @@
+import {Router} from 'express'; import {z} from 'zod'; import {prisma} from '../db'; import {auth,AuthRequest} from '../middleware/auth';
+const r=Router();
+r.post('/',auth,async(req:AuthRequest,res)=>{try{const x=z.object({destinationId:z.string(),rating:z.number().int().min(1).max(5),body:z.string().min(5).max(2000)}).parse(req.body);const d=await prisma.destination.findUnique({where:{id:x.destinationId}});if(!d)return res.status(404).json({message:'Destination not found'});const review=await prisma.review.create({data:{...x,userId:req.user!.id}});const agg=await prisma.review.aggregate({where:{destinationId:d.id},_avg:{rating:true},_count:true});await prisma.destination.update({where:{id:d.id},data:{rating:agg._avg.rating||0,reviewCount:agg._count}});res.status(201).json(review)}catch{res.status(400).json({message:'Invalid review'})}});
+export default r;
