@@ -24,7 +24,7 @@ export default function Layout({
 
   const navItems = [
     { label: "Explore", to: "/explore" },
-    { label: "Destinations", to: "/explore" },
+    { label: "Destinations", to: "/destinations" },
     { label: "Map", to: "/map" },
     { label: "Trips", to: "/trips" },
     { label: "Services", to: "/services" },
