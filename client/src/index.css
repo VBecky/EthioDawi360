@@ -47,3 +47,433 @@
     margin-right: auto;
   }
 }
+
+
+
+
+
+/* =========================================
+   EthioDawi360 — Clean navigation styles
+   ========================================= */
+
+.nav {
+  width: 100%;
+  height: 82px;
+  display: flex;
+  align-items: center;
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(16px);
+  border-bottom: 1px solid var(--line);
+  box-shadow: 0 3px 16px rgba(18, 55, 45, 0.035);
+}
+
+/* Full-width header container */
+.nav .container.nav-inner {
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  margin: 0;
+  padding-inline: clamp(20px, 4vw, 64px);
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 24px;
+}
+
+/* Brand — far left */
+.nav .logo {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 11px;
+  margin-right: auto;
+  color: var(--green2);
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.5px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.nav .logo > span:last-child span {
+  color: var(--green);
+}
+
+.nav .logo-mark {
+  width: 40px;
+  height: 40px;
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: 13px;
+  background: var(--green);
+  color: #fff;
+  font-size: 18px;
+  box-shadow: 0 6px 16px rgba(11, 96, 72, 0.2);
+  transition: transform 0.2s ease;
+}
+
+.nav .logo:hover .logo-mark {
+  transform: rotate(-8deg);
+}
+
+/* Navigation links — right side */
+.nav .navlinks {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: flex-end;
+  gap: clamp(16px, 1.8vw, 28px);
+  margin: 0 12px 0 0;
+  white-space: nowrap;
+}
+
+.nav .navlinks a {
+  height: 82px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 2px;
+  border-bottom: 2px solid transparent;
+  color: #52615b;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: color 0.2s ease, border-color 0.2s ease;
+}
+
+.nav .navlinks a:hover,
+.nav .navlinks a.active {
+  color: var(--green);
+  border-bottom-color: var(--gold);
+}
+
+/* Account actions — far right */
+.nav .nav-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-shrink: 0;
+  gap: 10px;
+  margin: 0;
+}
+
+.nav .icon-btn {
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: #fff;
+  color: var(--green);
+  transition:
+    background 0.2s ease,
+    border-color 0.2s ease,
+    transform 0.2s ease;
+}
+
+.nav .icon-btn:hover {
+  background: var(--soft);
+  border-color: #c9dacf;
+  transform: translateY(-1px);
+}
+
+.nav .profile-chip {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 5px 13px 5px 6px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--green2);
+  font-weight: 700;
+  transition: background 0.2s ease, border-color 0.2s ease;
+}
+
+.nav .profile-chip:hover {
+  background: var(--soft);
+  border-color: #c9dacf;
+}
+
+.nav .avatar {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: 50%;
+  background: #dfeee7;
+  color: var(--green);
+  font-weight: 800;
+}
+
+.nav .nav-login {
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 13px;
+  white-space: nowrap;
+}
+
+/* Hide mobile-only elements on desktop */
+.nav .mobile-only,
+.nav .mobile-menu {
+  display: none;
+}
+
+/* Keyboard accessibility */
+.nav a:focus-visible,
+.nav button:focus-visible,
+.mobile-nav a:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 3px;
+}
+
+/* Laptop and tablet screens */
+@media (max-width: 1050px) and (min-width: 801px) {
+  .nav .container.nav-inner {
+    padding-inline: 20px;
+    gap: 14px;
+  }
+
+  .nav .logo {
+    gap: 8px;
+    font-size: 18px;
+  }
+
+  .nav .logo-mark {
+    width: 36px;
+    height: 36px;
+  }
+
+  .nav .navlinks {
+    gap: 13px;
+    margin-right: 6px;
+  }
+
+  .nav .navlinks a {
+    font-size: 13px;
+  }
+
+  .nav .nav-actions {
+    gap: 7px;
+  }
+
+  .nav .nav-login {
+    padding-inline: 12px;
+  }
+}
+
+/* Mobile header */
+@media (max-width: 800px) {
+  .nav {
+    height: 68px;
+  }
+
+  .nav .container.nav-inner {
+    padding-inline: 16px;
+    gap: 10px;
+  }
+
+  .nav .logo {
+    gap: 8px;
+    font-size: 17px;
+  }
+
+  .nav .logo-mark {
+    width: 34px;
+    height: 34px;
+    border-radius: 11px;
+  }
+
+  .nav .navlinks {
+    display: none !important;
+  }
+
+  .nav .nav-actions {
+    gap: 7px;
+  }
+
+  .nav .icon-btn {
+    width: 39px;
+    height: 39px;
+  }
+
+  .nav .nav-login {
+    min-height: 39px;
+    padding-inline: 12px;
+    font-size: 13px;
+  }
+
+  .nav .mobile-only {
+    display: grid;
+  }
+
+  .nav .mobile-menu {
+    position: absolute;
+    top: 68px;
+    left: 0;
+    right: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    padding: 10px 16px 16px;
+    background: #fff;
+    border-bottom: 1px solid var(--line);
+    box-shadow: 0 16px 28px rgba(18, 55, 45, 0.1);
+  }
+
+  .nav .mobile-menu a {
+    padding: 13px 10px;
+    border-bottom: 1px solid #f0f0eb;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 600;
+    text-decoration: none;
+  }
+
+  .nav .mobile-menu a.active {
+    background: var(--soft);
+    color: var(--green);
+  }
+}
+
+/* Very small screens */
+@media (max-width: 380px) {
+  .nav .container.nav-inner {
+    padding-inline: 12px;
+    gap: 6px;
+  }
+
+  .nav .logo {
+    gap: 6px;
+    font-size: 15px;
+  }
+
+  .nav .nav-actions {
+    gap: 5px;
+  }
+
+  .nav .nav-login {
+    padding-inline: 9px;
+  }
+}
+
+
+/* =========================================
+   EthioDawi360 — Wider website layout
+   ========================================= */
+
+/* Use more of the available desktop screen */
+.container {
+  width: 100%;
+  max-width: 1500px;
+  margin-inline: auto;
+  padding-inline: clamp(20px, 4vw, 56px);
+}
+
+/* Give main page sections more breathing room */
+.section {
+  padding-block: 80px;
+}
+
+/* Make destination grids use available width */
+.grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 26px;
+}
+
+.grid-4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 22px;
+}
+
+/* Allow dashboard content to use more screen space */
+.main {
+  max-width: none;
+  min-width: 0;
+  width: 100%;
+  padding: 40px;
+}
+
+/* Keep two-column layouts from becoming cramped */
+.split {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 36px;
+}
+
+.two-col {
+  grid-template-columns: minmax(0, 1.4fr) minmax(280px, 0.6fr);
+  gap: 32px;
+}
+
+/* Wider hero text area */
+.hero-content {
+  width: 100%;
+  max-width: 900px;
+}
+
+/* Responsive adjustments */
+@media (min-width: 1600px) {
+  .container {
+    max-width: 1680px;
+    padding-inline: 64px;
+  }
+
+  .section {
+    padding-block: 96px;
+  }
+
+  .grid,
+  .grid-4 {
+    gap: 28px;
+  }
+}
+
+@media (max-width: 1050px) {
+  .container {
+    padding-inline: 24px;
+  }
+
+  .grid,
+  .grid-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+  }
+}
+
+@media (max-width: 800px) {
+  .container {
+    padding-inline: 18px;
+  }
+
+  .section {
+    padding-block: 52px;
+  }
+
+  .grid,
+  .grid-4,
+  .split,
+  .two-col {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+
+  .main {
+    padding: 24px 18px 95px;
+  }
+}
+
+@media (max-width: 480px) {
+  .container {
+    padding-inline: 16px;
+  }
+
+  .section {
+    padding-block: 44px;
+  }
+}
