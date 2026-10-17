@@ -1,4 +1,4 @@
-# EthioDawi360 — Full-Stack Starter (No Docker)
+# EthioDawi360 — Full-Stack Starter
 
 A production-oriented foundation for an Ethiopian tourism marketplace and trip-planning platform.
 
