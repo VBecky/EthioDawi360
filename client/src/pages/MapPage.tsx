@@ -50,6 +50,10 @@ export default function MapPage() {
   const userMarkerRef = useRef<any>(null);
   const routeLayerRef = useRef<any>(null);
 
+  // Prevent automatic directions from running repeatedly.
+  const autoLocationRequestedRef = useRef(false);
+  const autoRouteRequestedRef = useRef(false);
+
   const [ready, setReady] = useState(!!window.L);
   const [places, setPlaces] = useState<Destination[]>([]);
   const [query, setQuery] = useState("");
@@ -340,6 +344,36 @@ export default function MapPage() {
       setLoadingRoute(false);
     }
   };
+    // Automatically start navigation when opened from a destination page.
+  useEffect(() => {
+    const shouldStartDirections =
+      searchParams.get("directions") === "1";
+
+    if (
+      !shouldStartDirections ||
+      !selected ||
+      !ready ||
+      !mapRef.current
+    ) {
+      return;
+    }
+
+    // First, request the user's current location.
+    if (!loc) {
+      if (!locating && !autoLocationRequestedRef.current) {
+        autoLocationRequestedRef.current = true;
+        locate();
+      }
+
+      return;
+    }
+
+    // Once the location is available, calculate the route.
+    if (!autoRouteRequestedRef.current) {
+      autoRouteRequestedRef.current = true;
+      void directions();
+    }
+  }, [searchParams, selected, ready, loc, locating]);
 
   const clearFilters = () => {
     setQuery("");
