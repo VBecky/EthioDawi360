@@ -417,7 +417,7 @@ export default function Home() {
               <Link
                 className="card hover"
                 key={interest}
-                to={`/explore?q=${encodeURIComponent(interest)}`}
+                to={`/explore?category=${encodeURIComponent(interest)}`}
                 style={{ padding: 20, textDecoration: "none" }}
               >
                 <Compass size={22} color="var(--green)" />

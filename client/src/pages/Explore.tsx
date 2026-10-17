@@ -1,3 +1,4 @@
+
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
@@ -12,6 +13,8 @@ import {
   Landmark,
   Trees,
   Camera,
+  Utensils,
+  Bird,
 } from "lucide-react";
 import { getDestinations } from "../lib/api";
 
@@ -34,24 +37,53 @@ const categories = [
   { name: "History", icon: Landmark },
   { name: "Adventure", icon: Mountain },
   { name: "Culture", icon: Camera },
+  { name: "Food", icon: Utensils },
+  { name: "Wildlife", icon: Bird },
+  { name: "Photography", icon: Camera },
   { name: "Relaxation", icon: Star },
 ];
+
+function getValidCategory(value: string | null) {
+  const match = categories.find(
+    (item) => item.name.toLowerCase() === value?.toLowerCase()
+  );
+
+  return match?.name || "All";
+}
 
 export default function Explore() {
   const [params, setParams] = useSearchParams();
 
-  const [query, setQuery] = useState(params.get("q") || "");
-  const [category, setCategory] = useState("All");
+  const [query, setQuery] = useState(() => params.get("q") || "");
+  const [category, setCategory] = useState(() =>
+    getValidCategory(params.get("category"))
+  );
+
   const [data, setData] = useState<DestinationItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [sortBy, setSortBy] = useState("recommended");
   const [retry, setRetry] = useState(0);
 
+  // Respond to URL changes, including navigation from Travel by Interest.
+  useEffect(() => {
+    const urlQuery = params.get("q") || "";
+    const urlCategory = getValidCategory(params.get("category"));
+
+    setQuery((current) =>
+      current === urlQuery ? current : urlQuery
+    );
+
+    setCategory((current) =>
+      current === urlCategory ? current : urlCategory
+    );
+  }, [params]);
+
+  // Load destinations from the existing API.
   useEffect(() => {
     let active = true;
 
-    const timer = setTimeout(async () => {
+    const timer = window.setTimeout(async () => {
       try {
         setLoading(true);
         setError("");
@@ -73,16 +105,19 @@ export default function Explore() {
           );
         }
       } finally {
-        if (active) setLoading(false);
+        if (active) {
+          setLoading(false);
+        }
       }
     }, 250);
 
     return () => {
       active = false;
-      clearTimeout(timer);
+      window.clearTimeout(timer);
     };
   }, [query, category, retry]);
 
+  // Keep the URL synchronized with the search and selected category.
   useEffect(() => {
     const nextParams = new URLSearchParams(params);
 
@@ -92,10 +127,16 @@ export default function Explore() {
       nextParams.delete("q");
     }
 
+    if (category !== "All") {
+      nextParams.set("category", category);
+    } else {
+      nextParams.delete("category");
+    }
+
     if (nextParams.toString() !== params.toString()) {
       setParams(nextParams, { replace: true });
     }
-  }, [query, params, setParams]);
+  }, [query, category, params, setParams]);
 
   const destinations = useMemo(() => {
     const items = [...data];
@@ -403,7 +444,7 @@ export default function Explore() {
             </div>
           )}
 
-          {/* No destinations in the API */}
+          {/* No destinations found */}
           {!loading && !error && destinations.length === 0 && (
             <div className="empty">
               <Search size={32} />
@@ -433,7 +474,9 @@ export default function Explore() {
                 return (
                   <Link
                     key={destination.id}
-                    to={`/destinations/${destination.slug}`}
+                    to={`/destinations/${encodeURIComponent(
+                      destination.slug
+                    )}`}
                     className="card hover"
                     style={{
                       textDecoration: "none",
