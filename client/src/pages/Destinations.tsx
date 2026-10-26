@@ -388,30 +388,6 @@ export default function Destinations() {
                       </p>
                     )}
 
-                    <div
-                      style={{
-                        display: "flex",
-                        alignItems: "center",
-                        gap: 6,
-                        flexWrap: "wrap",
-                        marginTop: 10,
-                      }}
-                    >
-                      {Number.isFinite(rating) && (
-                        <span className="rating">
-                          <Star size={14} fill="currentColor" />
-                          {rating.toFixed(1)}
-                        </span>
-                      )}
-
-                      {Number.isFinite(reviewCount) &&
-                        reviewCount >= 0 && (
-                          <span className="muted">
-                            ({reviewCount} reviews)
-                          </span>
-                        )}
-                    </div>
-
                     {Number.isFinite(price) && price > 0 && (
                       <div
                         style={{

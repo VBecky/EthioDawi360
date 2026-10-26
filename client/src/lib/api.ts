@@ -74,3 +74,14 @@ export const getBookings = () =>
 
 export const getProviderDashboard = () =>
   api<any>('/providers/mine/dashboard');
+
+
+export const submitDestinationReview = (data: {
+  destinationId: string;
+  rating: number;
+  body: string;
+}) =>
+  api<any>('/reviews', {
+    method: 'POST',
+    body: JSON.stringify(data),
+  });

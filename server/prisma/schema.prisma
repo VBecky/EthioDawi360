@@ -113,8 +113,11 @@ model Review {
   rating        Int
   body          String
   createdAt     DateTime    @default(now())
-  user          User        @relation(fields: [userId], references: [id])
-  destination   Destination @relation(fields: [destinationId], references: [id])
+  user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  destination   Destination @relation(fields: [destinationId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, destinationId])
+  @@index([destinationId, createdAt])
 }
 
 model Favorite {

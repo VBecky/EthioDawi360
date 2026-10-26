@@ -21,6 +21,8 @@ type Destination = {
   description?: string;
   imageUrl?: string;
   image?: string;
+  rating?: number;
+  reviewCount?: number;
 };
 
 const places = [
@@ -69,7 +71,7 @@ export default function Home() {
   const [loadingDestinations, setLoadingDestinations] = useState(true);
   const [searchFocused, setSearchFocused] = useState(false);
 
-  // Load actual destinations from the existing API.
+  // Load real destinations and their ratings from the API.
   useEffect(() => {
     let cancelled = false;
 
@@ -80,7 +82,8 @@ export default function Home() {
         }
       })
       .catch((error) => {
-        console.error("Could not load destination suggestions:", error);
+        console.error("Could not load destinations:", error);
+
         if (!cancelled) {
           setDestinations([]);
         }
@@ -96,7 +99,7 @@ export default function Home() {
     };
   }, []);
 
-  // Filter suggestions immediately as the user types.
+  // Filter search suggestions as the user types.
   const suggestions = useMemo(() => {
     const term = query.trim().toLowerCase();
 
@@ -133,6 +136,11 @@ export default function Home() {
     } else {
       navigate("/explore");
     }
+  }
+
+  // Find the database record corresponding to each featured destination.
+  function getFeaturedDestination(slug: string) {
+    return destinations.find((destination) => destination.slug === slug);
   }
 
   return (
@@ -299,6 +307,7 @@ export default function Home() {
                     <strong style={{ display: "block", fontSize: 14 }}>
                       No destinations found
                     </strong>
+
                     <p
                       style={{
                         margin: "5px 0 12px",
@@ -308,6 +317,7 @@ export default function Home() {
                     >
                       Try another name, region or category.
                     </p>
+
                     <button
                       type="button"
                       className="btn secondary"
@@ -372,34 +382,67 @@ export default function Home() {
                 A curated starting point for your Ethiopia adventure.
               </p>
             </div>
+
             <Link to="/explore" className="btn secondary">
               See all <ArrowRight size={16} />
             </Link>
           </div>
 
           <div className="grid">
-            {places.map((place) => (
-              <Link
-                to={`/destinations/${place.slug}`}
-                className="card hover"
-                key={place.slug}
-                style={{ textDecoration: "none" }}
-              >
-                <img
-                  src={resolveImageUrl(place.image)}
-                  alt={place.name}
-                  loading="lazy"
-                />
-                <div className="card-body">
-                  <span className="pill">{place.region}</span>
-                  <h3>{place.name}</h3>
-                  <span className="rating">
-                    <Star size={14} fill="currentColor" /> 4.8
-                  </span>
-                  <span className="muted"> · Highly rated</span>
-                </div>
-              </Link>
-            ))}
+            {places.map((place) => {
+              const destination = getFeaturedDestination(place.slug);
+              const rating = Number(destination?.rating ?? 0);
+              const reviewCount = Number(destination?.reviewCount ?? 0);
+              const hasReviews =
+                destination !== undefined &&
+                reviewCount > 0 &&
+                Number.isFinite(rating);
+
+              return (
+                <Link
+                  to={`/destinations/${place.slug}`}
+                  className="card hover"
+                  key={place.slug}
+                  style={{ textDecoration: "none" }}
+                >
+                  <img
+                    src={resolveImageUrl(place.image)}
+                    alt={place.name}
+                    loading="lazy"
+                  />
+
+                  <div className="card-body">
+                    <span className="pill">{place.region}</span>
+                    <h3>{place.name}</h3>
+
+                    {loadingDestinations ? (
+                      <span className="muted">Loading rating...</span>
+                    ) : hasReviews ? (
+                      <div
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          flexWrap: "wrap",
+                          gap: 6,
+                        }}
+                      >
+                        <span className="rating">
+                          <Star size={14} fill="currentColor" />
+                          {rating.toFixed(1)}
+                        </span>
+
+                        <span className="muted">
+                          · {reviewCount}{" "}
+                          {reviewCount === 1 ? "review" : "reviews"}
+                        </span>
+                      </div>
+                    ) : (
+                      <span className="muted">No reviews yet</span>
+                    )}
+                  </div>
+                </Link>
+              );
+            })}
           </div>
         </div>
       </section>
@@ -496,6 +539,7 @@ export default function Home() {
               >
                 Places, stays and experiences.
               </p>
+
               <Link className="btn secondary" to="/map">
                 <Navigation size={15} /> Open map{" "}
                 <ChevronRight size={15} />

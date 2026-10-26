@@ -17,8 +17,19 @@ import {
   Mountain,
   Info,
   Route,
+  MessageSquare,
 } from "lucide-react";
-import { getDestination } from "../lib/api";
+import { getDestination, submitDestinationReview } from "../lib/api";
+
+type DestinationReview = {
+  id: string;
+  rating: number;
+  body: string;
+  createdAt: string;
+  user?: {
+    name: string;
+  };
+};
 
 type DestinationData = {
   id?: string | number;
@@ -30,6 +41,7 @@ type DestinationData = {
   imageUrl?: string;
   rating?: number | string | null;
   reviewCount?: number | string | null;
+  reviews?: DestinationReview[];
   priceFrom?: number | string | null;
   lat?: number | string | null;
   lng?: number | string | null;
@@ -53,22 +65,22 @@ const muted = "var(--muted, #68736c)";
 
 function textValue(...values: unknown[]) {
   for (const value of values) {
-    if (typeof value === "string" && value.trim()) return value.trim();
+    if (typeof value === "string" && value.trim()) {
+      return value.trim();
+    }
   }
   return "";
 }
 
-function displayValue(value: unknown) {
+function formatMoney(value: unknown) {
   if (value === null || value === undefined || value === "") {
     return "";
   }
-  return String(value);
-}
 
-function formatMoney(value: unknown) {
-  if (value === null || value === undefined || value === "") return "";
   const amount = Number(value);
-  return Number.isFinite(amount) ? `${amount.toLocaleString()} ETB` : "";
+  return Number.isFinite(amount)
+    ? `${amount.toLocaleString()} ETB`
+    : "";
 }
 
 function InfoCard({
@@ -116,12 +128,19 @@ function InfoCard({
 
 export default function DestinationDetail() {
   const { slug } = useParams<{ slug: string }>();
+
   const [destination, setDestination] =
     useState<DestinationData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
   const [selectedImage, setSelectedImage] = useState("");
+
+  const [reviewRating, setReviewRating] = useState(0);
+  const [reviewBody, setReviewBody] = useState("");
+  const [reviewBusy, setReviewBusy] = useState(false);
+  const [reviewError, setReviewError] = useState("");
+  const [reviewSuccess, setReviewSuccess] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -135,10 +154,10 @@ export default function DestinationDetail() {
 
       setLoading(true);
       setError("");
-      setDestination(null);
 
       try {
         const result = await getDestination(slug);
+
         const response = result as {
           destination?: DestinationData;
           data?: DestinationData;
@@ -166,7 +185,9 @@ export default function DestinationDetail() {
           );
         }
       } finally {
-        if (active) setLoading(false);
+        if (active) {
+          setLoading(false);
+        }
       }
     }
 
@@ -176,6 +197,59 @@ export default function DestinationDetail() {
       active = false;
     };
   }, [slug, retry]);
+
+  async function handleReviewSubmit(
+    event: React.FormEvent<HTMLFormElement>
+  ) {
+    event.preventDefault();
+    setReviewError("");
+    setReviewSuccess("");
+
+    if (!destination?.id) {
+      setReviewError("Destination information is missing.");
+      return;
+    }
+
+    if (!localStorage.getItem("ethio_token")) {
+      setReviewError("Please sign in before submitting a review.");
+      return;
+    }
+
+    if (reviewRating < 1 || reviewRating > 5) {
+      setReviewError("Please select a rating from 1 to 5 stars.");
+      return;
+    }
+
+    if (reviewBody.trim().length < 5) {
+      setReviewError("Your review must contain at least 5 characters.");
+      return;
+    }
+
+    setReviewBusy(true);
+
+    try {
+      await submitDestinationReview({
+        destinationId: String(destination.id),
+        rating: reviewRating,
+        body: reviewBody.trim(),
+      });
+
+      setReviewBody("");
+      setReviewRating(0);
+      setReviewSuccess("Your review was submitted successfully.");
+
+      // Reload the destination so its rating and reviews refresh.
+      setRetry((current) => current + 1);
+    } catch (err) {
+      setReviewError(
+        err instanceof Error
+          ? err.message
+          : "Unable to submit your review."
+      );
+    } finally {
+      setReviewBusy(false);
+    }
+  }
 
   if (loading) {
     return (
@@ -228,19 +302,23 @@ export default function DestinationDetail() {
   const region = textValue(destination.region);
   const category = textValue(destination.category);
   const description = textValue(destination.description);
+
   const bestTime = textValue(
     destination.bestTimeToVisit,
     destination["best_time_to_visit"]
   );
+
   const duration = textValue(
     destination.duration,
     destination["recommendedDuration"],
     destination["visitDuration"]
   );
+
   const hours = textValue(
     destination.openingHours,
     destination["opening_hours"]
   );
+
   const difficulty = textValue(destination.difficulty);
 
   const rating =
@@ -257,11 +335,19 @@ export default function DestinationDetail() {
       ? Number(destination.reviewCount)
       : null;
 
+  const hasReviews =
+    reviews !== null &&
+    Number.isFinite(reviews) &&
+    reviews > 0 &&
+    rating !== null &&
+    Number.isFinite(rating);
+
   const price = formatMoney(destination.priceFrom);
   const entryFee = formatMoney(destination.entryFee);
 
   const latitude = Number(destination.lat ?? destination.latitude);
   const longitude = Number(destination.lng ?? destination.longitude);
+
   const hasCoordinates =
     Number.isFinite(latitude) &&
     Number.isFinite(longitude) &&
@@ -334,6 +420,7 @@ export default function DestinationDetail() {
             style={{ alignItems: "center", marginBottom: 12 }}
           >
             {category && <span className="pill">{category}</span>}
+
             {region && (
               <span
                 style={{
@@ -365,27 +452,33 @@ export default function DestinationDetail() {
             className="tagrow"
             style={{ alignItems: "center", gap: 14 }}
           >
-            {rating !== null && Number.isFinite(rating) && (
-              <span
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: 5,
-                  fontWeight: 750,
-                }}
-              >
-                <Star size={17} fill="#d5a43b" color="#d5a43b" />
-                {rating.toFixed(1)}
-              </span>
-            )}
+            {hasReviews ? (
+              <>
+                <span
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 5,
+                    fontWeight: 750,
+                  }}
+                >
+                  <Star
+                    size={17}
+                    fill="#d5a43b"
+                    color="#d5a43b"
+                  />
+                  {rating!.toFixed(1)}
+                </span>
 
-            {reviews !== null &&
-              Number.isFinite(reviews) &&
-              reviews >= 0 && (
                 <span className="muted" style={{ fontSize: 14 }}>
                   {reviews} {reviews === 1 ? "review" : "reviews"}
                 </span>
-              )}
+              </>
+            ) : (
+              <span className="muted" style={{ fontSize: 14 }}>
+                No reviews yet
+              </span>
+            )}
 
             {price && (
               <span style={{ color: green, fontWeight: 750 }}>
@@ -460,7 +553,7 @@ export default function DestinationDetail() {
                   fontSize: 13,
                 }}
               >
-                {galleryItems.indexOf(selectedImage) + 1} of{" "}
+                {Math.max(0, galleryItems.indexOf(selectedImage) + 1)} of{" "}
                 {galleryItems.length} photos
               </span>
             )}
@@ -524,8 +617,12 @@ export default function DestinationDetail() {
           }}
         >
           <div style={{ minWidth: 0 }}>
+            {/* About */}
             <section style={{ marginBottom: 34 }}>
-              <h2 style={{ marginBottom: 12 }}>About this destination</h2>
+              <h2 style={{ marginBottom: 12 }}>
+                About this destination
+              </h2>
+
               {description ? (
                 <p
                   style={{
@@ -540,13 +637,207 @@ export default function DestinationDetail() {
                 </p>
               ) : (
                 <p className="muted" style={{ lineHeight: 1.8 }}>
-                  A detailed description has not been added yet.
-                  More information about this destination can be added
-                  as the guide is developed.
+                  A detailed description has not been added yet. More
+                  information about this destination can be added as
+                  the guide is developed.
                 </p>
               )}
             </section>
 
+            {/* Reviews and ratings */}
+            <section
+              className="card"
+              style={{ padding: 24, marginBottom: 34 }}
+            >
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 10,
+                  marginBottom: 8,
+                }}
+              >
+                <MessageSquare size={22} />
+                <h2 style={{ margin: 0 }}>Reviews and ratings</h2>
+              </div>
+
+              <p className="muted">
+                Share your experience to help other travelers plan
+                their visit.
+              </p>
+
+              <div style={{ margin: "18px 0 24px" }}>
+                {destination.reviews?.length ? (
+                  destination.reviews.map((review) => (
+                    <article
+                      key={review.id}
+                      style={{
+                        padding: "16px 0",
+                        borderTop: `1px solid ${line}`,
+                      }}
+                    >
+                      <div
+                        style={{
+                          display: "flex",
+                          justifyContent: "space-between",
+                          gap: 12,
+                          flexWrap: "wrap",
+                        }}
+                      >
+                        <strong>
+                          {review.user?.name || "Traveler"}
+                        </strong>
+
+                        <span
+                          style={{
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: 4,
+                          }}
+                        >
+                          <Star
+                            size={15}
+                            fill="#d5a43b"
+                            color="#d5a43b"
+                          />
+                          {review.rating}/5
+                        </span>
+                      </div>
+
+                      <p style={{ margin: "8px 0", lineHeight: 1.7 }}>
+                        {review.body}
+                      </p>
+
+                      <span className="muted" style={{ fontSize: 12 }}>
+                        {new Date(review.createdAt).toLocaleDateString()}
+                      </span>
+                    </article>
+                  ))
+                ) : (
+                  <p className="muted">
+                    No reviews yet. Be the first traveler to share an
+                    experience.
+                  </p>
+                )}
+              </div>
+
+              <div
+                style={{
+                  borderTop: `1px solid ${line}`,
+                  paddingTop: 20,
+                }}
+              >
+                <h3 style={{ marginTop: 0 }}>Write a review</h3>
+
+                <form onSubmit={handleReviewSubmit}>
+                  <label
+                    style={{ display: "block", marginBottom: 8 }}
+                  >
+                    Your rating
+                  </label>
+
+                  <div
+                    style={{
+                      display: "flex",
+                      gap: 8,
+                      marginBottom: 16,
+                    }}
+                    aria-label="Choose a rating from 1 to 5 stars"
+                  >
+                    {[1, 2, 3, 4, 5].map((star) => (
+                      <button
+                        key={star}
+                        type="button"
+                        aria-label={`${star} star${star === 1 ? "" : "s"}`}
+                        aria-pressed={reviewRating === star}
+                        onClick={() => setReviewRating(star)}
+                        style={{
+                          border: 0,
+                          background: "transparent",
+                          cursor: "pointer",
+                          padding: 4,
+                          color:
+                            star <= reviewRating
+                              ? "#D99A24"
+                              : muted,
+                        }}
+                      >
+                        <Star
+                          size={28}
+                          fill={
+                            star <= reviewRating
+                              ? "currentColor"
+                              : "none"
+                          }
+                        />
+                      </button>
+                    ))}
+                  </div>
+
+                  <label
+                    htmlFor="destination-review"
+                    style={{ display: "block", marginBottom: 8 }}
+                  >
+                    Your experience
+                  </label>
+
+                  <textarea
+                    id="destination-review"
+                    value={reviewBody}
+                    onChange={(event) => setReviewBody(event.target.value)}
+                    placeholder="What did you enjoy? What should other travelers know?"
+                    minLength={5}
+                    maxLength={2000}
+                    required
+                    rows={5}
+                    style={{
+                      width: "100%",
+                      boxSizing: "border-box",
+                      resize: "vertical",
+                      padding: 12,
+                      borderRadius: 10,
+                      border: `1px solid ${line}`,
+                      font: "inherit",
+                      marginBottom: 12,
+                    }}
+                  />
+
+                  <div
+                    className="muted"
+                    style={{ fontSize: 12, marginBottom: 14 }}
+                  >
+                    {reviewBody.length}/2000 characters
+                  </div>
+
+                  {reviewError && (
+                    <p style={{ color: "var(--danger)" }} role="alert">
+                      {reviewError}
+                    </p>
+                  )}
+
+                  {reviewSuccess && (
+                    <p role="status">{reviewSuccess}</p>
+                  )}
+
+                  <button
+                    className="btn primary"
+                    type="submit"
+                    disabled={reviewBusy}
+                  >
+                    {reviewBusy ? "Submitting…" : "Submit review"}
+                  </button>
+
+                  {!localStorage.getItem("ethio_token") && (
+                    <p className="muted" style={{ marginBottom: 0 }}>
+                      You need to <Link to="/login">sign in</Link> to
+                      submit a review.
+                    </p>
+                  )}
+                </form>
+              </div>
+            </section>
+
+            {/* Plan your visit */}
             <section style={{ marginBottom: 34 }}>
               <h2 style={{ marginBottom: 8 }}>Plan your visit</h2>
               <p className="muted" style={{ marginTop: 0, lineHeight: 1.7 }}>
@@ -596,6 +887,7 @@ export default function DestinationDetail() {
               </div>
             </section>
 
+            {/* Highlights */}
             {highlights.length > 0 && (
               <section style={{ marginBottom: 34 }}>
                 <h2 style={{ marginBottom: 16 }}>Things to see and do</h2>
@@ -617,16 +909,21 @@ export default function DestinationDetail() {
                         color={green}
                         style={{ flexShrink: 0, marginTop: 2 }}
                       />
-                      <span style={{ lineHeight: 1.6 }}>{highlight}</span>
+                      <span style={{ lineHeight: 1.6 }}>
+                        {highlight}
+                      </span>
                     </div>
                   ))}
                 </div>
               </section>
             )}
 
+            {/* Amenities */}
             {amenities.length > 0 && (
               <section style={{ marginBottom: 34 }}>
-                <h2 style={{ marginBottom: 14 }}>Facilities and amenities</h2>
+                <h2 style={{ marginBottom: 14 }}>
+                  Facilities and amenities
+                </h2>
                 <div className="tagrow">
                   {amenities.map((amenity) => (
                     <span className="pill" key={amenity}>
@@ -639,7 +936,10 @@ export default function DestinationDetail() {
 
             {/* Location and directions */}
             <section style={{ marginBottom: 34 }}>
-              <h2 style={{ marginBottom: 14 }}>Location and directions</h2>
+              <h2 style={{ marginBottom: 14 }}>
+                Location and directions
+              </h2>
+
               <div
                 style={{
                   border: `1px solid ${line}`,
@@ -670,6 +970,7 @@ export default function DestinationDetail() {
                   >
                     <MapPin size={22} />
                   </div>
+
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <h3 style={{ margin: "0 0 6px" }}>{name}</h3>
                     <p className="muted" style={{ margin: 0, lineHeight: 1.7 }}>
@@ -677,6 +978,7 @@ export default function DestinationDetail() {
                         ? `${region}, Ethiopia`
                         : "Ethiopia — exact region not provided"}
                     </p>
+
                     {hasCoordinates && (
                       <p className="muted" style={{ fontSize: 13 }}>
                         {latitude.toFixed(5)}, {longitude.toFixed(5)}
@@ -698,22 +1000,23 @@ export default function DestinationDetail() {
                     <Compass size={16} />
                     Explore site map
                   </Link>
-                  
-<Link
-  to={`/map?destination=${encodeURIComponent(
-    destination.slug || slug || name
-  )}&directions=1`}
-  className="btn primary"
->
-  <Navigation size={16} />
-  Get directions
-  <ArrowUpRight size={15} />
-</Link>
 
+                  <a
+                    href={directionsUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="btn primary"
+                    style={{ textDecoration: "none" }}
+                  >
+                    <Navigation size={16} />
+                    Get directions
+                    <ArrowUpRight size={15} />
+                  </a>
                 </div>
               </div>
             </section>
 
+            {/* Travel reminder */}
             <section
               style={{
                 border: `1px solid ${line}`,
@@ -727,9 +1030,7 @@ export default function DestinationDetail() {
             >
               <Info size={21} color={green} style={{ flexShrink: 0 }} />
               <div>
-                <h3 style={{ margin: "0 0 7px" }}>
-                  Before you travel
-                </h3>
+                <h3 style={{ margin: "0 0 7px" }}>Before you travel</h3>
                 <p className="muted" style={{ margin: 0, lineHeight: 1.7 }}>
                   Confirm current entrance fees, opening times, transport
                   arrangements, and local conditions before your journey.
@@ -805,9 +1106,10 @@ export default function DestinationDetail() {
               {[
                 ["Location", region || "Not provided"],
                 ["Experience", category || "Not categorized"],
-                ["Rating", rating !== null && Number.isFinite(rating)
-                  ? `${rating.toFixed(1)} / 5`
-                  : "Not rated"],
+                [
+                  "Rating",
+                  hasReviews ? `${rating!.toFixed(1)} / 5` : "No reviews yet",
+                ],
                 ["Entrance fee", entryFee || "Not provided"],
               ].map(([label, value]) => (
                 <div
