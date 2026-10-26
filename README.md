@@ -1,3 +1,4 @@
+# Name: Bekuma Biranu
 # EthioDawi360 — Full-Stack Starter
 
 A production-oriented foundation for an Ethiopian tourism marketplace and trip-planning platform.
@@ -10,7 +11,7 @@ A production-oriented foundation for an Ethiopian tourism marketplace and trip-p
 - OpenStreetMap + Leaflet for the interactive map
 - OSRM public routing service for driving directions (replace with a managed routing provider for production)
 
-## Run without Docker
+## Run
 
 ### PostgreSQL
 Create a PostgreSQL database named `ethiodawi360`, then configure `server/.env`:
