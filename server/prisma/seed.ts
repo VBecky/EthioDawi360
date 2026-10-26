@@ -6,7 +6,7 @@ async function main(){
  const users=[['tourist@ethiodawi360.com','Abebe Traveler',Role.TOURIST],['guide@ethiodawi360.com','Hana Tours',Role.PROVIDER],['admin@ethiodawi360.com','EthioDawi Admin',Role.ADMIN]] as const;
  for(const [email,name,role] of users) await prisma.user.upsert({where:{email},update:{},create:{email,name,role,passwordHash:hash}});
  const destinations=[
-  ['Lalibela','lalibela','Amhara','History','A remarkable complex of rock-hewn churches carved from living stone.', 'https://images.unsplash.com/photo-1568322445389-f64ac2515020?auto=format&fit=crop&w=1200&q=80',4.9,128,500,12.032,39.047],
+  ['Lalibela','lalibela','Amhara','History','A remarkable complex of rock-hewn churches carved from living stone.', 'uploads/destinations/lalibela.jpg',4.9,128,500,12.032,39.047],
   ['Simien Mountains','simien-mountains','Amhara','Nature','Dramatic escarpments, endemic wildlife and highland trekking.', 'https://images.unsplash.com/photo-1548013146-72479768bada?auto=format&fit=crop&w=1200&q=80',4.8,94,1000,13.183,38.066],
   ['Gondar','gondar','Amhara','Culture','Royal castles, churches and centuries of Ethiopian history.', 'https://images.unsplash.com/photo-1587474260584-136574528ed5?auto=format&fit=crop&w=1200&q=80',4.7,76,700,12.603,37.452],
   ['Axum','axum','Tigray','History','Ancient stelae, archaeological treasures and deep Ethiopian heritage.', 'https://images.unsplash.com/photo-1596422846543-75c6fc197f07?auto=format&fit=crop&w=1200&q=80',4.7,63,650,14.130,38.718],
