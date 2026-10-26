@@ -1,2 +1,940 @@
-import {useEffect,useState} from 'react'; import {api} from '../lib/api'; import {Link,useNavigate} from 'react-router-dom'; import {BarChart3,MapPinned,Users,ShieldCheck,CalendarCheck,Flag,LogOut,Settings,ArrowUpRight} from 'lucide-react';
-export default function Admin(){const [s,setS]=useState<any>();const [bookings,setBookings]=useState<any[]>([]);const nav=useNavigate();useEffect(()=>{api<any>('/auth/me').then(async u=>{if(u.role!=='ADMIN')return nav('/dashboard');const [stats,b]=await Promise.all([api<any>('/admin/stats'),api<any[]>('/admin/bookings')]);setS(stats);setBookings(b)}).catch(()=>nav('/login'))},[nav]);const logout=()=>{localStorage.removeItem('ethio_token');nav('/')};return <div className="dashboard"><aside className="side"><Link to="/" className="logo" style={{color:'#fff',marginBottom:25}}><span className="logo-mark">✦</span>EthioDawi360</Link><div className="side-title">Platform</div><Link className="active" to="/admin"><BarChart3 size={17}/>Overview</Link><Link to="/explore"><MapPinned size={17}/>Destinations</Link><Link to="/services"><Users size={17}/>Providers</Link><Link to="/admin"><CalendarCheck size={17}/>Bookings</Link><Link to="/admin"><Flag size={17}/>Moderation</Link><div className="side-title">System</div><button><Settings size={17}/>Settings</button><button onClick={logout}><LogOut size={17}/>Sign out</button></aside><main className="main"><div className="toolbar"><div><span className="pill">ADMIN CONSOLE</span><h1 className="page-title">Platform overview</h1><p className="muted">Keep the tourism ecosystem healthy, trusted and useful.</p></div><button className="btn secondary">Export report <ArrowUpRight size={16}/></button></div><div className="stats">{[['Users',s?.users,Users],['Destinations',s?.destinations,MapPinned],['Providers',s?.providers,ShieldCheck],['Bookings',s?.bookings,CalendarCheck]].map(([name,value,Icon])=><div className="stat" key={String(name)}><Icon size={19} color="var(--green)"/><strong>{value??'—'}</strong><small>{name}</small></div>)}</div><section className="section compact"><div className="section-head"><div><h2>Recent bookings</h2><p className="muted">Monitor marketplace activity and service demand.</p></div></div><div className="card">{bookings.length===0?<div className="empty">No bookings yet.</div>:bookings.slice(0,8).map(x=><div className="list-row" key={x.id}><div><strong>{x.user.name}</strong><div className="muted">{x.provider.name} · {new Date(x.date).toLocaleDateString()}</div></div><span className={`status ${x.status.toLowerCase()}`}>{x.status}</span></div>)}</div></section><section className="grid-4"><div className="card" style={{padding:20}}><ShieldCheck color="var(--green)"/><h3>Provider verification</h3><p className="muted">Review provider identity, services and trust status.</p></div><div className="card" style={{padding:20}}><Flag color="var(--green)"/><h3>Moderation</h3><p className="muted">Handle reported reviews and platform issues.</p></div><div className="card" style={{padding:20}}><MapPinned color="var(--green)"/><h3>Destination content</h3><p className="muted">Maintain photos, pricing, categories and travel information.</p></div><div className="card" style={{padding:20}}><BarChart3 color="var(--green)"/><h3>Insights</h3><p className="muted">Understand users, demand and booking activity.</p></div></section></main></div>}
+
+import { useCallback, useEffect, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import {
+  BarChart3,
+  MapPinned,
+  Users,
+  ShieldCheck,
+  CalendarCheck,
+  Flag,
+  LogOut,
+  Settings,
+  Search,
+  Plus,
+  Pencil,
+  Trash2,
+  X,
+  Save,
+  RefreshCw,
+  Image as ImageIcon,
+} from "lucide-react";
+import { api } from "../lib/api";
+
+type Destination = {
+  id: string;
+  name: string;
+  slug: string;
+  region: string;
+  category: string;
+  description: string;
+  imageUrl: string;
+  priceFrom: number;
+  lat: number;
+  lng: number;
+  rating?: number;
+  reviewCount?: number;
+  bestTimeToVisit?: string | null;
+  recommendedDuration?: string | null;
+  entranceFee?: string | null;
+  openingHours?: string | null;
+  difficultyLevel?: string | null;
+};
+
+type DestinationForm = {
+  name: string;
+  slug: string;
+  region: string;
+  category: string;
+  description: string;
+  imageUrl: string;
+  priceFrom: string;
+  lat: string;
+  lng: string;
+  bestTimeToVisit: string;
+  recommendedDuration: string;
+  entranceFee: string;
+  openingHours: string;
+  difficultyLevel: string;
+};
+
+const emptyForm: DestinationForm = {
+  name: "",
+  slug: "",
+  region: "",
+  category: "",
+  description: "",
+  imageUrl: "",
+  priceFrom: "0",
+  lat: "",
+  lng: "",
+  bestTimeToVisit: "",
+  recommendedDuration: "",
+  entranceFee: "",
+  openingHours: "",
+  difficultyLevel: "",
+};
+
+function slugify(value: string) {
+  return value
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+}
+
+export default function Admin() {
+  const navigate = useNavigate();
+
+  const [stats, setStats] = useState<any>(null);
+  const [bookings, setBookings] = useState<any[]>([]);
+  const [destinations, setDestinations] = useState<Destination[]>([]);
+  const [search, setSearch] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [editing, setEditing] = useState<Destination | null>(null);
+  const [form, setForm] = useState<DestinationForm>(emptyForm);
+  const [showForm, setShowForm] = useState(false);
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+
+  const loadData = useCallback(async () => {
+    setLoading(true);
+    setError("");
+
+    try {
+      const user = await api<any>("/auth/me");
+
+      if (user.role !== "ADMIN") {
+        navigate("/dashboard");
+        return;
+      }
+
+      const [nextStats, nextBookings, nextDestinations] =
+        await Promise.all([
+          api<any>("/admin/stats"),
+          api<any[]>("/admin/bookings"),
+          api<Destination[]>("/admin/destinations"),
+        ]);
+
+      setStats(nextStats);
+      setBookings(nextBookings);
+      setDestinations(nextDestinations);
+    } catch (err) {
+      const text =
+        err instanceof Error ? err.message : "Unable to load admin data.";
+
+      if (
+        text.toLowerCase().includes("unauthorized") ||
+        text.toLowerCase().includes("token") ||
+        text.toLowerCase().includes("authentication")
+      ) {
+        localStorage.removeItem("ethio_token");
+        navigate("/login");
+        return;
+      }
+
+      setError(text);
+    } finally {
+      setLoading(false);
+    }
+  }, [navigate]);
+
+  useEffect(() => {
+    void loadData();
+  }, [loadData]);
+
+  function startAdd() {
+    setEditing(null);
+    setForm({ ...emptyForm });
+    setError("");
+    setMessage("");
+    setShowForm(true);
+  }
+
+  function startEdit(destination: Destination) {
+    setEditing(destination);
+
+    setForm({
+      name: destination.name,
+      slug: destination.slug,
+      region: destination.region,
+      category: destination.category,
+      description: destination.description,
+      imageUrl: destination.imageUrl,
+      priceFrom: String(destination.priceFrom ?? 0),
+      lat: String(destination.lat),
+      lng: String(destination.lng),
+      bestTimeToVisit: destination.bestTimeToVisit ?? "",
+      recommendedDuration: destination.recommendedDuration ?? "",
+      entranceFee: destination.entranceFee ?? "",
+      openingHours: destination.openingHours ?? "",
+      difficultyLevel: destination.difficultyLevel ?? "",
+    });
+
+    setError("");
+    setMessage("");
+    setShowForm(true);
+  }
+
+  function closeForm() {
+    setShowForm(false);
+    setEditing(null);
+    setForm({ ...emptyForm });
+  }
+
+  function updateField(
+    field: keyof DestinationForm,
+    value: string,
+  ) {
+    setForm((previous) => {
+      const next = { ...previous, [field]: value };
+
+      if (field === "name" && !editing) {
+        next.slug = slugify(value);
+      }
+
+      return next;
+    });
+  }
+
+  async function saveDestination(
+    event: React.FormEvent<HTMLFormElement>,
+  ) {
+    event.preventDefault();
+    setSaving(true);
+    setError("");
+    setMessage("");
+
+    const priceFrom = Number(form.priceFrom);
+    const lat = Number(form.lat);
+    const lng = Number(form.lng);
+
+    if (
+      !Number.isFinite(priceFrom) ||
+      priceFrom < 0 ||
+      !Number.isInteger(priceFrom) ||
+      !Number.isFinite(lat) ||
+      !Number.isFinite(lng) ||
+      lat < -90 ||
+      lat > 90 ||
+      lng < -180 ||
+      lng > 180
+    ) {
+      setError(
+        "Enter a valid non-negative whole-number price and valid latitude/longitude.",
+      );
+      setSaving(false);
+      return;
+    }
+
+    const payload = {
+      name: form.name.trim(),
+      slug: slugify(form.slug),
+      region: form.region.trim(),
+      category: form.category.trim(),
+      description: form.description.trim(),
+      imageUrl: form.imageUrl.trim(),
+      priceFrom,
+      lat,
+      lng,
+
+      bestTimeToVisit: form.bestTimeToVisit.trim(),
+      recommendedDuration: form.recommendedDuration.trim(),
+      entranceFee: form.entranceFee.trim(),
+      openingHours: form.openingHours.trim(),
+      difficultyLevel: form.difficultyLevel.trim(),
+    };
+
+    const wasEditing = Boolean(editing);
+
+    try {
+      if (editing) {
+        await api<Destination>(
+          `/admin/destinations/${encodeURIComponent(editing.id)}`,
+          {
+            method: "PATCH",
+            body: JSON.stringify(payload),
+          },
+        );
+      } else {
+        await api<Destination>("/admin/destinations", {
+          method: "POST",
+          body: JSON.stringify(payload),
+        });
+      }
+
+      closeForm();
+      await loadData();
+
+      setMessage(
+        wasEditing
+          ? "Destination updated successfully."
+          : "Destination added successfully.",
+      );
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Could not save the destination.",
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function deleteDestination(destination: Destination) {
+    const confirmed = window.confirm(
+      `Delete "${destination.name}"?\n\nAssociated reviews and favorites will be deleted, and the destination will be removed from trip itineraries. This cannot be undone.`,
+    );
+
+    if (!confirmed) return;
+
+    setError("");
+    setMessage("");
+
+    try {
+      await api<void>(
+        `/admin/destinations/${encodeURIComponent(destination.id)}`,
+        { method: "DELETE" },
+      );
+
+      setDestinations((previous) =>
+        previous.filter((item) => item.id !== destination.id),
+      );
+
+      setMessage(`"${destination.name}" was deleted.`);
+      await loadData();
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Could not delete the destination.",
+      );
+    }
+  }
+
+  function logout() {
+    localStorage.removeItem("ethio_token");
+    navigate("/");
+  }
+
+  const filteredDestinations = destinations.filter((destination) => {
+    const query = search.toLowerCase().trim();
+
+    return [
+      destination.name,
+      destination.region,
+      destination.category,
+      destination.slug,
+    ].some((value) => value?.toLowerCase().includes(query));
+  });
+
+  return (
+    <div className="dashboard">
+      <aside className="side">
+        <Link
+          to="/"
+          className="logo"
+          style={{ color: "#fff", marginBottom: 25 }}
+        >
+          <span className="logo-mark">✦</span>
+          EthioDawi360
+        </Link>
+
+        <div className="side-title">Platform</div>
+        <Link className="active" to="/admin">
+          <BarChart3 size={17} /> Overview
+        </Link>
+        <a href="#destinations">
+          <MapPinned size={17} /> Destinations
+        </a>
+        <Link to="/services">
+          <Users size={17} /> Providers
+        </Link>
+        <a href="#bookings">
+          <CalendarCheck size={17} /> Bookings
+        </a>
+        <a href="#bookings">
+          <Flag size={17} /> Moderation
+        </a>
+
+        <div className="side-title">System</div>
+        <button
+          type="button"
+          onClick={() =>
+            setMessage("Admin settings are not implemented yet.")
+          }
+        >
+          <Settings size={17} /> Settings
+        </button>
+        <button type="button" onClick={logout}>
+          <LogOut size={17} /> Sign out
+        </button>
+      </aside>
+
+      <main className="main">
+        <div className="toolbar">
+          <div>
+            <span className="pill">ADMIN CONSOLE</span>
+            <h1 className="page-title">Platform overview</h1>
+            <p className="muted">
+              Manage destinations and monitor tourism platform activity.
+            </p>
+          </div>
+
+          <button
+            className="btn secondary"
+            type="button"
+            onClick={() => void loadData()}
+            disabled={loading}
+          >
+            <RefreshCw size={16} />
+            Refresh
+          </button>
+        </div>
+
+        {error && (
+          <div
+            role="alert"
+            className="card"
+            style={{ marginBottom: 16, color: "#b42318" }}
+          >
+            {error}
+          </div>
+        )}
+
+        {message && (
+          <div
+            role="status"
+            className="card"
+            style={{ marginBottom: 16 }}
+          >
+            {message}
+            <button
+              type="button"
+              onClick={() => setMessage("")}
+              aria-label="Dismiss message"
+              style={{ float: "right" }}
+            >
+              <X size={16} />
+            </button>
+          </div>
+        )}
+
+        <div className="stats">
+          {[
+            ["Users", stats?.users, Users],
+            ["Destinations", stats?.destinations, MapPinned],
+            ["Providers", stats?.providers, ShieldCheck],
+            ["Bookings", stats?.bookings, CalendarCheck],
+          ].map(([name, value, Icon]) => {
+            const StatIcon = Icon as typeof Users;
+
+            return (
+              <div className="stat" key={String(name)}>
+                <StatIcon size={19} color="var(--green)" />
+                <strong>{loading ? "…" : String(value ?? "—")}</strong>
+                <small>{String(name)}</small>
+              </div>
+            );
+          })}
+        </div>
+
+        <section
+          id="destinations"
+          className="section compact"
+          style={{ scrollMarginTop: 24 }}
+        >
+          <div className="section-head">
+            <div>
+              <h2>Destination management</h2>
+              <p className="muted">
+                Add, search, update and remove destination records.
+              </p>
+            </div>
+
+            <button className="btn" type="button" onClick={startAdd}>
+              <Plus size={16} /> Add destination
+            </button>
+          </div>
+
+          <div className="card">
+            <div style={{ display: "flex", gap: 12, marginBottom: 18 }}>
+              <Search
+                size={19}
+                style={{ flexShrink: 0, marginTop: 10 }}
+              />
+              <input
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Search name, region, category..."
+                aria-label="Search destinations"
+                style={{ width: "100%", minWidth: 0 }}
+              />
+            </div>
+
+            {loading ? (
+              <div className="empty">Loading destinations…</div>
+            ) : filteredDestinations.length === 0 ? (
+              <div className="empty">
+                {search
+                  ? "No destinations match your search."
+                  : "No destinations found. Add your first destination."}
+              </div>
+            ) : (
+              <div style={{ overflowX: "auto" }}>
+                <table
+                  style={{
+                    width: "100%",
+                    borderCollapse: "collapse",
+                    minWidth: 720,
+                  }}
+                >
+                  <thead>
+                    <tr style={{ textAlign: "left" }}>
+                      <th style={{ padding: 12 }}>Destination</th>
+                      <th style={{ padding: 12 }}>Region</th>
+                      <th style={{ padding: 12 }}>Category</th>
+                      <th style={{ padding: 12 }}>Starting price</th>
+                      <th style={{ padding: 12 }}>Reviews</th>
+                      <th style={{ padding: 12 }}>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredDestinations.map((destination) => (
+                      <tr key={destination.id}>
+                        <td style={{ padding: 12 }}>
+                          <div
+                            style={{
+                              display: "flex",
+                              gap: 10,
+                              alignItems: "center",
+                            }}
+                          >
+                            {destination.imageUrl ? (
+                              <img
+                                src={destination.imageUrl}
+                                alt=""
+                                loading="lazy"
+                                style={{
+                                  width: 52,
+                                  height: 42,
+                                  objectFit: "cover",
+                                  borderRadius: 8,
+                                }}
+                              />
+                            ) : (
+                              <ImageIcon size={24} />
+                            )}
+                            <div>
+                              <strong>{destination.name}</strong>
+                              <div className="muted">
+                                {destination.slug}
+                              </div>
+                            </div>
+                          </div>
+                        </td>
+                        <td style={{ padding: 12 }}>
+                          {destination.region}
+                        </td>
+                        <td style={{ padding: 12 }}>
+                          {destination.category}
+                        </td>
+                        <td style={{ padding: 12 }}>
+                          {Number(
+                            destination.priceFrom,
+                          ).toLocaleString()}{" "}
+                          ETB
+                        </td>
+                        <td style={{ padding: 12 }}>
+                          {destination.reviewCount ?? 0}
+                        </td>
+                        <td style={{ padding: 12 }}>
+                          <div style={{ display: "flex", gap: 8 }}>
+                            <button
+                              className="btn secondary"
+                              type="button"
+                              aria-label={`Edit ${destination.name}`}
+                              title="Edit destination"
+                              onClick={() => startEdit(destination)}
+                            >
+                              <Pencil size={15} />
+                            </button>
+                            <button
+                              className="btn secondary"
+                              type="button"
+                              aria-label={`Delete ${destination.name}`}
+                              title="Delete destination"
+                              onClick={() =>
+                                void deleteDestination(destination)
+                              }
+                            >
+                              <Trash2 size={15} />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </section>
+
+        <section
+          id="bookings"
+          className="section compact"
+          style={{ scrollMarginTop: 24 }}
+        >
+          <div className="section-head">
+            <div>
+              <h2>Recent bookings</h2>
+              <p className="muted">
+                Monitor marketplace activity and service demand.
+              </p>
+            </div>
+          </div>
+
+          <div className="card">
+            {bookings.length === 0 ? (
+              <div className="empty">No bookings yet.</div>
+            ) : (
+              bookings.slice(0, 8).map((booking) => (
+                <div className="list-row" key={booking.id}>
+                  <div>
+                    <strong>
+                      {booking.user?.name ?? "Unknown user"}
+                    </strong>
+                    <div className="muted">
+                      {booking.provider?.name ?? "Unknown provider"} ·{" "}
+                      {booking.date
+                        ? new Date(
+                            booking.date,
+                          ).toLocaleDateString()
+                        : "Date unavailable"}
+                    </div>
+                  </div>
+                  <span
+                    className={`status ${String(
+                      booking.status ?? "",
+                    ).toLowerCase()}`}
+                  >
+                    {booking.status}
+                  </span>
+                </div>
+              ))
+            )}
+          </div>
+        </section>
+      </main>
+
+      {showForm && (
+        <div
+          role="presentation"
+          onMouseDown={(event) => {
+            if (
+              event.target === event.currentTarget &&
+              !saving
+            ) {
+              closeForm();
+            }
+          }}
+          style={{
+            position: "fixed",
+            inset: 0,
+            zIndex: 1000,
+            background: "rgba(0,0,0,.55)",
+            display: "flex",
+            justifyContent: "center",
+            alignItems: "flex-start",
+            overflowY: "auto",
+            padding: 20,
+          }}
+        >
+          <form
+            className="card"
+            onSubmit={saveDestination}
+            style={{
+              width: "100%",
+              maxWidth: 760,
+              margin: "24px auto",
+              padding: 24,
+              background: "var(--surface, #fff)",
+            }}
+          >
+            <div className="section-head">
+              <div>
+                <h2>
+                  {editing ? "Edit destination" : "Add destination"}
+                </h2>
+                <p className="muted">
+                  Enter destination details for visitors.
+                </p>
+              </div>
+              <button
+                className="btn secondary"
+                type="button"
+                onClick={closeForm}
+                disabled={saving}
+                aria-label="Close form"
+              >
+                <X size={17} />
+              </button>
+            </div>
+
+            {error && (
+              <p role="alert" style={{ color: "#b42318" }}>
+                {error}
+              </p>
+            )}
+
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns:
+                  "repeat(auto-fit, minmax(220px, 1fr))",
+                gap: 16,
+              }}
+            >
+              <label>
+                Destination name *
+                <input
+                  required
+                  minLength={2}
+                  value={form.name}
+                  onChange={(event) =>
+                    updateField("name", event.target.value)
+                  }
+                />
+              </label>
+
+              <label>
+                URL slug *
+                <input
+                  required
+                  minLength={2}
+                  value={form.slug}
+                  onChange={(event) =>
+                    updateField("slug", event.target.value)
+                  }
+                  placeholder="e.g. lake-tana"
+                />
+              </label>
+
+              <label>
+                Region *
+                <input
+                  required
+                  value={form.region}
+                  onChange={(event) =>
+                    updateField("region", event.target.value)
+                  }
+                  placeholder="e.g. Amhara"
+                />
+              </label>
+
+              <label>
+                Category *
+                <input
+                  required
+                  value={form.category}
+                  onChange={(event) =>
+                    updateField("category", event.target.value)
+                  }
+                  placeholder="e.g. Historical"
+                />
+              </label>
+
+              <label>
+                Estimated starting price (ETB) *
+                <input
+                  type="number"
+                  min="0"
+                  step="1"
+                  required
+                  value={form.priceFrom}
+                  onChange={(event) =>
+                    updateField("priceFrom", event.target.value)
+                  }
+                />
+              </label>
+
+              <label>
+                Latitude *
+                <input
+                  type="number"
+                  min="-90"
+                  max="90"
+                  step="any"
+                  required
+                  value={form.lat}
+                  onChange={(event) =>
+                    updateField("lat", event.target.value)
+                  }
+                  placeholder="e.g. 11.5947"
+                />
+              </label>
+
+              <label>
+                Longitude *
+                <input
+                  type="number"
+                  min="-180"
+                  max="180"
+                  step="any"
+                  required
+                  value={form.lng}
+                  onChange={(event) =>
+                    updateField("lng", event.target.value)
+                  }
+                  placeholder="e.g. 37.3908"
+                />
+              </label>
+
+              <label>
+                Best time to visit
+                <input
+                  value={form.bestTimeToVisit}
+                  onChange={(event) =>
+                    updateField("bestTimeToVisit", event.target.value)
+                  }
+                  placeholder="e.g. October–March"
+                />
+              </label>
+
+              <label>
+                Recommended duration
+                <input
+                  value={form.recommendedDuration}
+                  onChange={(event) =>
+                    updateField("recommendedDuration", event.target.value)
+                  }
+                  placeholder="e.g. 2–3 hours"
+                />
+              </label>
+
+              <label>
+                Entrance fee
+                <input
+                  value={form.entranceFee}
+                  onChange={(event) =>
+                    updateField("entranceFee", event.target.value)
+                  }
+                  placeholder="e.g. 100 ETB or Free"
+                />
+              </label>
+
+              <label>
+                Opening hours
+                <input
+                  value={form.openingHours}
+                  onChange={(event) =>
+                    updateField("openingHours", event.target.value)
+                  }
+                  placeholder="e.g. 6:00 AM–6:00 PM"
+                />
+              </label>
+
+              <label>
+                Difficulty level
+                <select
+                  value={form.difficultyLevel}
+                  onChange={(event) =>
+                    updateField("difficultyLevel", event.target.value)
+                  }
+                >
+                  <option value="">Not provided yet</option>
+                  <option value="Easy">Easy</option>
+                  <option value="Moderate">Moderate</option>
+                  <option value="Difficult">Difficult</option>
+                  <option value="Very difficult">
+                    Very difficult
+                  </option>
+                </select>
+              </label>
+
+              <label style={{ gridColumn: "1 / -1" }}>
+                Image URL *
+                <input
+                  type="url"
+                  required
+                  value={form.imageUrl}
+                  onChange={(event) =>
+                    updateField("imageUrl", event.target.value)
+                  }
+                  placeholder="https://example.com/destination.jpg"
+                />
+              </label>
+
+              {form.imageUrl && (
+                <div style={{ gridColumn: "1 / -1" }}>
+                  <p className="muted">Image preview</p>
+                  <img
+                    src={form.imageUrl}
+                    alt="Destination preview"
+                    style={{
+                      width: "100%",
+                      maxHeight: 220,
+                      objectFit: "cover",
+                      borderRadius: 10,
+                    }}
+                    onError={(event) => {
+                      event.currentTarget.style.display = "none";
+                    }}
+                  />
+                </div>
+              )}
+
+              <label style={{ gridColumn: "1 / -1" }}>
+                Description *
+                <textarea
+                  required
+                  minLength={10}
+                  rows={5}
+                  value={form.description}
+                  onChange={(event) =>
+                    updateField("description", event.target.value)
+                  }
+                  placeholder="Describe the destination, attractions and visitor experience..."
+                  style={{ width: "100%", resize: "vertical" }}
+                />
+              </label>
+            </div>
+
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "flex-end",
+                gap: 10,
+                marginTop: 22,
+              }}
+            >
+              <button
+                className="btn secondary"
+                type="button"
+                onClick={closeForm}
+                disabled={saving}
+              >
+                Cancel
+              </button>
+              <button
+                className="btn"
+                type="submit"
+                disabled={saving}
+              >
+                <Save size={16} />
+                {saving
+                  ? "Saving..."
+                  : editing
+                    ? "Save changes"
+                    : "Create destination"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+    </div>
+  );
+}

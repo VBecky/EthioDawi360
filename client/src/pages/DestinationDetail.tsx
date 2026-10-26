@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import {
@@ -47,11 +46,14 @@ type DestinationData = {
   lng?: number | string | null;
   latitude?: number | string | null;
   longitude?: number | string | null;
-  bestTimeToVisit?: string;
-  duration?: string;
-  entryFee?: number | string | null;
-  openingHours?: string;
-  difficulty?: string;
+  bestTimeToVisit?: string | null;
+  recommendedDuration?: string | null;
+  entranceFee?: string | number | null;
+  openingHours?: string | null;
+  difficultyLevel?: string | null;
+  duration?: string | null;
+  entryFee?: string | number | null;
+  difficulty?: string | null;
   amenities?: string[];
   highlights?: string[];
   images?: string[];
@@ -63,21 +65,37 @@ const green = "var(--green, #176b4d)";
 const line = "var(--line, #e5e9e5)";
 const muted = "var(--muted, #68736c)";
 
-function textValue(...values: unknown[]) {
+function textValue(...values: unknown[]): string {
   for (const value of values) {
-    if (typeof value === "string" && value.trim()) {
+    if (
+      typeof value === "string" &&
+      value.trim().length > 0
+    ) {
       return value.trim();
     }
+
+    if (
+      typeof value === "number" &&
+      Number.isFinite(value)
+    ) {
+      return String(value);
+    }
   }
+
   return "";
 }
 
-function formatMoney(value: unknown) {
-  if (value === null || value === undefined || value === "") {
+function formatMoney(value: unknown): string {
+  if (
+    value === null ||
+    value === undefined ||
+    value === ""
+  ) {
     return "";
   }
 
   const amount = Number(value);
+
   return Number.isFinite(amount)
     ? `${amount.toLocaleString()} ETB`
     : "";
@@ -116,9 +134,17 @@ function InfoCard({
       >
         {icon}
       </div>
-      <div style={{ fontSize: 13, color: muted, marginBottom: 6 }}>
+
+      <div
+        style={{
+          fontSize: 13,
+          color: muted,
+          marginBottom: 6,
+        }}
+      >
         {label}
       </div>
+
       <div style={{ fontWeight: 750, lineHeight: 1.5 }}>
         {value || "Not provided yet"}
       </div>
@@ -131,6 +157,7 @@ export default function DestinationDetail() {
 
   const [destination, setDestination] =
     useState<DestinationData | null>(null);
+
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
@@ -169,7 +196,9 @@ export default function DestinationDetail() {
           response;
 
         if (!item || !item.name) {
-          throw new Error("We couldn't find this destination.");
+          throw new Error(
+            "We couldn't find this destination."
+          );
         }
 
         if (active) {
@@ -202,26 +231,38 @@ export default function DestinationDetail() {
     event: React.FormEvent<HTMLFormElement>
   ) {
     event.preventDefault();
+
     setReviewError("");
     setReviewSuccess("");
 
     if (!destination?.id) {
-      setReviewError("Destination information is missing.");
+      setReviewError(
+        "Destination information is missing."
+      );
       return;
     }
 
     if (!localStorage.getItem("ethio_token")) {
-      setReviewError("Please sign in before submitting a review.");
+      setReviewError(
+        "Please sign in before submitting a review."
+      );
       return;
     }
 
-    if (reviewRating < 1 || reviewRating > 5) {
-      setReviewError("Please select a rating from 1 to 5 stars.");
+    if (
+      reviewRating < 1 ||
+      reviewRating > 5
+    ) {
+      setReviewError(
+        "Please select a rating from 1 to 5 stars."
+      );
       return;
     }
 
     if (reviewBody.trim().length < 5) {
-      setReviewError("Your review must contain at least 5 characters.");
+      setReviewError(
+        "Your review must contain at least 5 characters."
+      );
       return;
     }
 
@@ -236,9 +277,11 @@ export default function DestinationDetail() {
 
       setReviewBody("");
       setReviewRating(0);
-      setReviewSuccess("Your review was submitted successfully.");
 
-      // Reload the destination so its rating and reviews refresh.
+      setReviewSuccess(
+        "Your review was submitted successfully."
+      );
+
       setRetry((current) => current + 1);
     } catch (err) {
       setReviewError(
@@ -258,7 +301,9 @@ export default function DestinationDetail() {
           <div className="empty" role="status">
             <Compass size={30} />
             <h2>Preparing your destination guide</h2>
-            <p className="muted">Loading place information...</p>
+            <p className="muted">
+              Loading place information...
+            </p>
           </div>
         </div>
       </main>
@@ -271,23 +316,33 @@ export default function DestinationDetail() {
         <div className="container">
           <div className="empty" role="alert">
             <Compass size={32} />
+
             <h2>Destination unavailable</h2>
+
             <p className="muted">
-              {error || "We couldn't find this destination."}
+              {error ||
+                "We couldn't find this destination."}
             </p>
+
             <div
               className="tagrow"
               style={{ justifyContent: "center" }}
             >
               <button
                 className="btn primary"
-                onClick={() => setRetry((value) => value + 1)}
+                onClick={() =>
+                  setRetry((value) => value + 1)
+                }
                 type="button"
               >
                 <RefreshCw size={16} />
                 Try again
               </button>
-              <Link to="/destinations" className="btn secondary">
+
+              <Link
+                to="/destinations"
+                className="btn secondary"
+              >
                 <ArrowLeft size={16} />
                 All destinations
               </Link>
@@ -298,20 +353,24 @@ export default function DestinationDetail() {
     );
   }
 
-  const name = textValue(destination.name) || "Destination";
+  const name =
+    textValue(destination.name) || "Destination";
+
   const region = textValue(destination.region);
   const category = textValue(destination.category);
   const description = textValue(destination.description);
 
+  // Use the actual Prisma field names first.
   const bestTime = textValue(
     destination.bestTimeToVisit,
     destination["best_time_to_visit"]
   );
 
   const duration = textValue(
+    destination.recommendedDuration,
     destination.duration,
-    destination["recommendedDuration"],
-    destination["visitDuration"]
+    destination["visitDuration"],
+    destination["visit_duration"]
   );
 
   const hours = textValue(
@@ -319,7 +378,20 @@ export default function DestinationDetail() {
     destination["opening_hours"]
   );
 
-  const difficulty = textValue(destination.difficulty);
+  const difficulty = textValue(
+    destination.difficultyLevel,
+    destination.difficulty,
+    destination["difficulty_level"]
+  );
+
+  // Entrance fee is stored as a string, so preserve values
+  // such as "Free", "200 ETB", or "Adults: 100 ETB".
+  const entryFee = textValue(
+    destination.entranceFee,
+    destination.entryFee,
+    destination["entrance_fee"],
+    destination["entry_fee"]
+  );
 
   const rating =
     destination.rating !== null &&
@@ -343,21 +415,31 @@ export default function DestinationDetail() {
     Number.isFinite(rating);
 
   const price = formatMoney(destination.priceFrom);
-  const entryFee = formatMoney(destination.entryFee);
 
-  const latitude = Number(destination.lat ?? destination.latitude);
-  const longitude = Number(destination.lng ?? destination.longitude);
+  const latitude = Number(
+    destination.lat ?? destination.latitude
+  );
+
+  const longitude = Number(
+    destination.lng ?? destination.longitude
+  );
 
   const hasCoordinates =
     Number.isFinite(latitude) &&
     Number.isFinite(longitude) &&
-    (destination.lat != null || destination.latitude != null) &&
-    (destination.lng != null || destination.longitude != null);
+    (destination.lat != null ||
+      destination.latitude != null) &&
+    (destination.lng != null ||
+      destination.longitude != null);
 
   const galleryItems = [
     destination.imageUrl,
-    ...(Array.isArray(destination.images) ? destination.images : []),
-    ...(Array.isArray(destination.gallery) ? destination.gallery : []),
+    ...(Array.isArray(destination.images)
+      ? destination.images
+      : []),
+    ...(Array.isArray(destination.gallery)
+      ? destination.gallery
+      : []),
   ].filter(
     (value, index, array): value is string =>
       typeof value === "string" &&
@@ -365,17 +447,23 @@ export default function DestinationDetail() {
       array.indexOf(value) === index
   );
 
-  const highlights = Array.isArray(destination.highlights)
+  const highlights = Array.isArray(
+    destination.highlights
+  )
     ? destination.highlights.filter(
         (item): item is string =>
-          typeof item === "string" && item.trim().length > 0
+          typeof item === "string" &&
+          item.trim().length > 0
       )
     : [];
 
-  const amenities = Array.isArray(destination.amenities)
+  const amenities = Array.isArray(
+    destination.amenities
+  )
     ? destination.amenities.filter(
         (item): item is string =>
-          typeof item === "string" && item.trim().length > 0
+          typeof item === "string" &&
+          item.trim().length > 0
       )
     : [];
 
@@ -386,8 +474,14 @@ export default function DestinationDetail() {
       )}`;
 
   return (
-    <main className="section" style={{ paddingTop: 28 }}>
-      <div className="container" style={{ maxWidth: 1380 }}>
+    <main
+      className="section"
+      style={{ paddingTop: 28 }}
+    >
+      <div
+        className="container"
+        style={{ maxWidth: 1380 }}
+      >
         {/* Breadcrumb and navigation */}
         <div
           style={{
@@ -408,7 +502,10 @@ export default function DestinationDetail() {
             All destinations
           </Link>
 
-          <span className="muted" style={{ fontSize: 13 }}>
+          <span
+            className="muted"
+            style={{ fontSize: 13 }}
+          >
             Ethiopia / {region || "Explore"} / {name}
           </span>
         </div>
@@ -417,9 +514,16 @@ export default function DestinationDetail() {
         <header style={{ marginBottom: 26 }}>
           <div
             className="tagrow"
-            style={{ alignItems: "center", marginBottom: 12 }}
+            style={{
+              alignItems: "center",
+              marginBottom: 12,
+            }}
           >
-            {category && <span className="pill">{category}</span>}
+            {category && (
+              <span className="pill">
+                {category}
+              </span>
+            )}
 
             {region && (
               <span
@@ -450,7 +554,10 @@ export default function DestinationDetail() {
 
           <div
             className="tagrow"
-            style={{ alignItems: "center", gap: 14 }}
+            style={{
+              alignItems: "center",
+              gap: 14,
+            }}
           >
             {hasReviews ? (
               <>
@@ -470,18 +577,30 @@ export default function DestinationDetail() {
                   {rating!.toFixed(1)}
                 </span>
 
-                <span className="muted" style={{ fontSize: 14 }}>
-                  {reviews} {reviews === 1 ? "review" : "reviews"}
+                <span
+                  className="muted"
+                  style={{ fontSize: 14 }}
+                >
+                  {reviews}{" "}
+                  {reviews === 1 ? "review" : "reviews"}
                 </span>
               </>
             ) : (
-              <span className="muted" style={{ fontSize: 14 }}>
+              <span
+                className="muted"
+                style={{ fontSize: 14 }}
+              >
                 No reviews yet
               </span>
             )}
 
             {price && (
-              <span style={{ color: green, fontWeight: 750 }}>
+              <span
+                style={{
+                  color: green,
+                  fontWeight: 750,
+                }}
+              >
                 From {price}
               </span>
             )}
@@ -536,7 +655,9 @@ export default function DestinationDetail() {
                 }}
               >
                 <Camera size={42} />
-                <span>Photos will appear here when available</span>
+                <span>
+                  Photos will appear here when available
+                </span>
               </div>
             )}
 
@@ -553,8 +674,11 @@ export default function DestinationDetail() {
                   fontSize: 13,
                 }}
               >
-                {Math.max(0, galleryItems.indexOf(selectedImage) + 1)} of{" "}
-                {galleryItems.length} photos
+                {Math.max(
+                  0,
+                  galleryItems.indexOf(selectedImage) + 1
+                )}{" "}
+                of {galleryItems.length} photos
               </span>
             )}
           </div>
@@ -563,45 +687,53 @@ export default function DestinationDetail() {
             <div
               style={{
                 display: "grid",
-                gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+                gridTemplateColumns:
+                  "repeat(2, minmax(0, 1fr))",
                 gap: 10,
                 minWidth: 0,
               }}
             >
-              {galleryItems.slice(0, 4).map((image, index) => (
-                <button
-                  key={`${image}-${index}`}
-                  type="button"
-                  onClick={() => setSelectedImage(image)}
-                  aria-label={`View destination photo ${index + 1}`}
-                  style={{
-                    minWidth: 0,
-                    minHeight: 100,
-                    overflow: "hidden",
-                    borderRadius: 14,
-                    padding: 0,
-                    cursor: "pointer",
-                    border:
-                      selectedImage === image
-                        ? `3px solid ${green}`
-                        : `1px solid ${line}`,
-                    background: "var(--line, #edf0ed)",
-                  }}
-                >
-                  <img
-                    src={image}
-                    alt={`${name} photo ${index + 1}`}
-                    loading="lazy"
+              {galleryItems.slice(0, 4).map(
+                (image, index) => (
+                  <button
+                    key={`${image}-${index}`}
+                    type="button"
+                    onClick={() =>
+                      setSelectedImage(image)
+                    }
+                    aria-label={`View destination photo ${
+                      index + 1
+                    }`}
                     style={{
-                      width: "100%",
-                      height: "100%",
+                      minWidth: 0,
                       minHeight: 100,
-                      objectFit: "cover",
-                      display: "block",
+                      overflow: "hidden",
+                      borderRadius: 14,
+                      padding: 0,
+                      cursor: "pointer",
+                      border:
+                        selectedImage === image
+                          ? `3px solid ${green}`
+                          : `1px solid ${line}`,
+                      background:
+                        "var(--line, #edf0ed)",
                     }}
-                  />
-                </button>
-              ))}
+                  >
+                    <img
+                      src={image}
+                      alt={`${name} photo ${index + 1}`}
+                      loading="lazy"
+                      style={{
+                        width: "100%",
+                        height: "100%",
+                        minHeight: 100,
+                        objectFit: "cover",
+                        display: "block",
+                      }}
+                    />
+                  </button>
+                )
+              )}
             </div>
           )}
         </section>
@@ -636,10 +768,13 @@ export default function DestinationDetail() {
                   {description}
                 </p>
               ) : (
-                <p className="muted" style={{ lineHeight: 1.8 }}>
-                  A detailed description has not been added yet. More
-                  information about this destination can be added as
-                  the guide is developed.
+                <p
+                  className="muted"
+                  style={{ lineHeight: 1.8 }}
+                >
+                  A detailed description has not been added
+                  yet. More information about this destination
+                  can be added as the guide is developed.
                 </p>
               )}
             </section>
@@ -647,7 +782,10 @@ export default function DestinationDetail() {
             {/* Reviews and ratings */}
             <section
               className="card"
-              style={{ padding: 24, marginBottom: 34 }}
+              style={{
+                padding: 24,
+                marginBottom: 34,
+              }}
             >
               <div
                 style={{
@@ -658,12 +796,14 @@ export default function DestinationDetail() {
                 }}
               >
                 <MessageSquare size={22} />
-                <h2 style={{ margin: 0 }}>Reviews and ratings</h2>
+                <h2 style={{ margin: 0 }}>
+                  Reviews and ratings
+                </h2>
               </div>
 
               <p className="muted">
-                Share your experience to help other travelers plan
-                their visit.
+                Share your experience to help other travelers
+                plan their visit.
               </p>
 
               <div style={{ margin: "18px 0 24px" }}>
@@ -704,19 +844,29 @@ export default function DestinationDetail() {
                         </span>
                       </div>
 
-                      <p style={{ margin: "8px 0", lineHeight: 1.7 }}>
+                      <p
+                        style={{
+                          margin: "8px 0",
+                          lineHeight: 1.7,
+                        }}
+                      >
                         {review.body}
                       </p>
 
-                      <span className="muted" style={{ fontSize: 12 }}>
-                        {new Date(review.createdAt).toLocaleDateString()}
+                      <span
+                        className="muted"
+                        style={{ fontSize: 12 }}
+                      >
+                        {new Date(
+                          review.createdAt
+                        ).toLocaleDateString()}
                       </span>
                     </article>
                   ))
                 ) : (
                   <p className="muted">
-                    No reviews yet. Be the first traveler to share an
-                    experience.
+                    No reviews yet. Be the first traveler to
+                    share an experience.
                   </p>
                 )}
               </div>
@@ -727,11 +877,16 @@ export default function DestinationDetail() {
                   paddingTop: 20,
                 }}
               >
-                <h3 style={{ marginTop: 0 }}>Write a review</h3>
+                <h3 style={{ marginTop: 0 }}>
+                  Write a review
+                </h3>
 
                 <form onSubmit={handleReviewSubmit}>
                   <label
-                    style={{ display: "block", marginBottom: 8 }}
+                    style={{
+                      display: "block",
+                      marginBottom: 8,
+                    }}
                   >
                     Your rating
                   </label>
@@ -748,9 +903,15 @@ export default function DestinationDetail() {
                       <button
                         key={star}
                         type="button"
-                        aria-label={`${star} star${star === 1 ? "" : "s"}`}
-                        aria-pressed={reviewRating === star}
-                        onClick={() => setReviewRating(star)}
+                        aria-label={`${star} star${
+                          star === 1 ? "" : "s"
+                        }`}
+                        aria-pressed={
+                          reviewRating === star
+                        }
+                        onClick={() =>
+                          setReviewRating(star)
+                        }
                         style={{
                           border: 0,
                           background: "transparent",
@@ -776,7 +937,10 @@ export default function DestinationDetail() {
 
                   <label
                     htmlFor="destination-review"
-                    style={{ display: "block", marginBottom: 8 }}
+                    style={{
+                      display: "block",
+                      marginBottom: 8,
+                    }}
                   >
                     Your experience
                   </label>
@@ -784,7 +948,9 @@ export default function DestinationDetail() {
                   <textarea
                     id="destination-review"
                     value={reviewBody}
-                    onChange={(event) => setReviewBody(event.target.value)}
+                    onChange={(event) =>
+                      setReviewBody(event.target.value)
+                    }
                     placeholder="What did you enjoy? What should other travelers know?"
                     minLength={5}
                     maxLength={2000}
@@ -804,19 +970,27 @@ export default function DestinationDetail() {
 
                   <div
                     className="muted"
-                    style={{ fontSize: 12, marginBottom: 14 }}
+                    style={{
+                      fontSize: 12,
+                      marginBottom: 14,
+                    }}
                   >
                     {reviewBody.length}/2000 characters
                   </div>
 
                   {reviewError && (
-                    <p style={{ color: "var(--danger)" }} role="alert">
+                    <p
+                      style={{ color: "var(--danger)" }}
+                      role="alert"
+                    >
                       {reviewError}
                     </p>
                   )}
 
                   {reviewSuccess && (
-                    <p role="status">{reviewSuccess}</p>
+                    <p role="status">
+                      {reviewSuccess}
+                    </p>
                   )}
 
                   <button
@@ -824,12 +998,18 @@ export default function DestinationDetail() {
                     type="submit"
                     disabled={reviewBusy}
                   >
-                    {reviewBusy ? "Submitting…" : "Submit review"}
+                    {reviewBusy
+                      ? "Submitting…"
+                      : "Submit review"}
                   </button>
 
                   {!localStorage.getItem("ethio_token") && (
-                    <p className="muted" style={{ marginBottom: 0 }}>
-                      You need to <Link to="/login">sign in</Link> to
+                    <p
+                      className="muted"
+                      style={{ marginBottom: 0 }}
+                    >
+                      You need to{" "}
+                      <Link to="/login">sign in</Link> to
                       submit a review.
                     </p>
                   )}
@@ -839,10 +1019,20 @@ export default function DestinationDetail() {
 
             {/* Plan your visit */}
             <section style={{ marginBottom: 34 }}>
-              <h2 style={{ marginBottom: 8 }}>Plan your visit</h2>
-              <p className="muted" style={{ marginTop: 0, lineHeight: 1.7 }}>
-                Check these details before setting off. Information not
-                available yet is clearly identified.
+              <h2 style={{ marginBottom: 8 }}>
+                Plan your visit
+              </h2>
+
+              <p
+                className="muted"
+                style={{
+                  marginTop: 0,
+                  lineHeight: 1.7,
+                }}
+              >
+                Check these details before setting off.
+                Information not available yet is clearly
+                identified.
               </p>
 
               <div
@@ -859,26 +1049,31 @@ export default function DestinationDetail() {
                   label="Best time to visit"
                   value={bestTime}
                 />
+
                 <InfoCard
                   icon={<Clock3 size={20} />}
                   label="Recommended duration"
                   value={duration}
                 />
+
                 <InfoCard
                   icon={<Wallet size={20} />}
                   label="Entrance fee"
                   value={entryFee}
                 />
+
                 <InfoCard
                   icon={<Clock3 size={20} />}
                   label="Opening hours"
                   value={hours}
                 />
+
                 <InfoCard
                   icon={<Mountain size={20} />}
                   label="Difficulty level"
                   value={difficulty}
                 />
+
                 <InfoCard
                   icon={<Wallet size={20} />}
                   label="Estimated starting price"
@@ -890,7 +1085,10 @@ export default function DestinationDetail() {
             {/* Highlights */}
             {highlights.length > 0 && (
               <section style={{ marginBottom: 34 }}>
-                <h2 style={{ marginBottom: 16 }}>Things to see and do</h2>
+                <h2 style={{ marginBottom: 16 }}>
+                  Things to see and do
+                </h2>
+
                 <div style={{ display: "grid", gap: 12 }}>
                   {highlights.map((highlight, index) => (
                     <div
@@ -907,8 +1105,12 @@ export default function DestinationDetail() {
                       <CheckCircle2
                         size={20}
                         color={green}
-                        style={{ flexShrink: 0, marginTop: 2 }}
+                        style={{
+                          flexShrink: 0,
+                          marginTop: 2,
+                        }}
                       />
+
                       <span style={{ lineHeight: 1.6 }}>
                         {highlight}
                       </span>
@@ -924,6 +1126,7 @@ export default function DestinationDetail() {
                 <h2 style={{ marginBottom: 14 }}>
                   Facilities and amenities
                 </h2>
+
                 <div className="tagrow">
                   {amenities.map((amenity) => (
                     <span className="pill" key={amenity}>
@@ -972,16 +1175,29 @@ export default function DestinationDetail() {
                   </div>
 
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <h3 style={{ margin: "0 0 6px" }}>{name}</h3>
-                    <p className="muted" style={{ margin: 0, lineHeight: 1.7 }}>
+                    <h3 style={{ margin: "0 0 6px" }}>
+                      {name}
+                    </h3>
+
+                    <p
+                      className="muted"
+                      style={{
+                        margin: 0,
+                        lineHeight: 1.7,
+                      }}
+                    >
                       {region
                         ? `${region}, Ethiopia`
                         : "Ethiopia — exact region not provided"}
                     </p>
 
                     {hasCoordinates && (
-                      <p className="muted" style={{ fontSize: 13 }}>
-                        {latitude.toFixed(5)}, {longitude.toFixed(5)}
+                      <p
+                        className="muted"
+                        style={{ fontSize: 13 }}
+                      >
+                        {latitude.toFixed(5)},{" "}
+                        {longitude.toFixed(5)}
                       </p>
                     )}
                   </div>
@@ -996,7 +1212,10 @@ export default function DestinationDetail() {
                     gap: 10,
                   }}
                 >
-                  <Link to="/map" className="btn secondary">
+                  <Link
+                    to="/map"
+                    className="btn secondary"
+                  >
                     <Compass size={16} />
                     Explore site map
                   </Link>
@@ -1028,13 +1247,29 @@ export default function DestinationDetail() {
                 alignItems: "flex-start",
               }}
             >
-              <Info size={21} color={green} style={{ flexShrink: 0 }} />
+              <Info
+                size={21}
+                color={green}
+                style={{ flexShrink: 0 }}
+              />
+
               <div>
-                <h3 style={{ margin: "0 0 7px" }}>Before you travel</h3>
-                <p className="muted" style={{ margin: 0, lineHeight: 1.7 }}>
-                  Confirm current entrance fees, opening times, transport
-                  arrangements, and local conditions before your journey.
-                  These details may change and should be verified locally.
+                <h3 style={{ margin: "0 0 7px" }}>
+                  Before you travel
+                </h3>
+
+                <p
+                  className="muted"
+                  style={{
+                    margin: 0,
+                    lineHeight: 1.7,
+                  }}
+                >
+                  Confirm current entrance fees, opening
+                  times, transport arrangements, and local
+                  conditions before your journey. These
+                  details may change and should be verified
+                  locally.
                 </p>
               </div>
             </section>
@@ -1051,13 +1286,25 @@ export default function DestinationDetail() {
               minWidth: 0,
             }}
           >
-            <span className="pill">YOUR NEXT JOURNEY</span>
-            <h2 style={{ margin: "16px 0 10px", fontSize: 24 }}>
+            <span className="pill">
+              YOUR NEXT JOURNEY
+            </span>
+
+            <h2
+              style={{
+                margin: "16px 0 10px",
+                fontSize: 24,
+              }}
+            >
               Explore {name}
             </h2>
-            <p className="muted" style={{ lineHeight: 1.75 }}>
-              Use this guide to review the destination and start planning
-              your visit.
+
+            <p
+              className="muted"
+              style={{ lineHeight: 1.75 }}
+            >
+              Use this guide to review the destination and
+              start planning your visit.
             </p>
 
             {destination.id != null && (
@@ -1099,18 +1346,35 @@ export default function DestinationDetail() {
                 paddingTop: 20,
               }}
             >
-              <h3 style={{ fontSize: 15, margin: "0 0 14px" }}>
+              <h3
+                style={{
+                  fontSize: 15,
+                  margin: "0 0 14px",
+                }}
+              >
                 Destination summary
               </h3>
 
               {[
                 ["Location", region || "Not provided"],
-                ["Experience", category || "Not categorized"],
+                [
+                  "Experience",
+                  category || "Not categorized",
+                ],
                 [
                   "Rating",
-                  hasReviews ? `${rating!.toFixed(1)} / 5` : "No reviews yet",
+                  hasReviews
+                    ? `${rating!.toFixed(1)} / 5`
+                    : "No reviews yet",
                 ],
-                ["Entrance fee", entryFee || "Not provided"],
+                [
+                  "Entrance fee",
+                  entryFee || "Not provided",
+                ],
+                [
+                  "Difficulty level",
+                  difficulty || "Not provided",
+                ],
               ].map(([label, value]) => (
                 <div
                   key={label}
@@ -1124,6 +1388,7 @@ export default function DestinationDetail() {
                   }}
                 >
                   <span className="muted">{label}</span>
+
                   <span
                     style={{
                       fontWeight: 650,
