@@ -1,4 +1,3 @@
-
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
@@ -11,7 +10,7 @@ import {
   ChevronRight,
   Navigation,
 } from "lucide-react";
-import { getDestinations } from "../lib/api";
+import { getDestinations, resolveImageUrl } from "../lib/api";
 
 type Destination = {
   id?: string | number;
@@ -25,30 +24,30 @@ type Destination = {
 };
 
 const places = [
-  [
-    "Lalibela",
-    "Amhara",
-    "lalibela",
-    "https://images.unsplash.com/photo-1568322445389-f64ac2515020?auto=format&fit=crop&w=900&q=80",
-  ],
-  [
-    "Simien Mountains",
-    "Amhara",
-    "simien-mountains",
-    "https://images.unsplash.com/photo-1548013146-72479768bada?auto=format&fit=crop&w=900&q=80",
-  ],
-  [
-    "Gondar",
-    "Amhara",
-    "gondar",
-    "https://images.unsplash.com/photo-1587474260584-136574528ed5?auto=format&fit=crop&w=900&q=80",
-  ],
-  [
-    "Axum",
-    "Tigray",
-    "axum",
-    "https://images.unsplash.com/photo-1596422846543-75c6fc197f07?auto=format&fit=crop&w=900&q=80",
-  ],
+  {
+    name: "Lalibela",
+    region: "Amhara",
+    slug: "lalibela",
+    image: "/uploads/destinations/Lalibela.png",
+  },
+  {
+    name: "Simien Mountains",
+    region: "Amhara",
+    slug: "simien-mountains",
+    image: "/uploads/destinations/Simienmountains.png",
+  },
+  {
+    name: "Gondar",
+    region: "Amhara",
+    slug: "gondar",
+    image: "/uploads/destinations/Gondar.png",
+  },
+  {
+    name: "Axum",
+    region: "Tigray",
+    slug: "axum",
+    image: "/uploads/destinations/Axum.png",
+  },
 ];
 
 const interests = [
@@ -381,15 +380,19 @@ export default function Home() {
           <div className="grid">
             {places.map((place) => (
               <Link
-                to={`/destinations/${place[2]}`}
+                to={`/destinations/${place.slug}`}
                 className="card hover"
-                key={place[0]}
+                key={place.slug}
                 style={{ textDecoration: "none" }}
               >
-                <img src={place[3]} alt={place[0]} />
+                <img
+                  src={resolveImageUrl(place.image)}
+                  alt={place.name}
+                  loading="lazy"
+                />
                 <div className="card-body">
-                  <span className="pill">{place[1]}</span>
-                  <h3>{place[0]}</h3>
+                  <span className="pill">{place.region}</span>
+                  <h3>{place.name}</h3>
                   <span className="rating">
                     <Star size={14} fill="currentColor" /> 4.8
                   </span>

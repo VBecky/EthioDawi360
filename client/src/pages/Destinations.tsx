@@ -8,7 +8,7 @@ import {
   ArrowUpRight,
   RotateCcw,
 } from "lucide-react";
-import { getDestinations } from "../lib/api";
+import { getDestinations, resolveImageUrl } from '../lib/api';
 
 type DestinationItem = {
   id: string | number;
@@ -320,7 +320,7 @@ export default function Destinations() {
                 >
                   {destination.imageUrl ? (
                     <img
-                      src={destination.imageUrl}
+                      src={resolveImageUrl(destination.imageUrl)}
                       alt={destination.name}
                       loading="lazy"
                       style={{

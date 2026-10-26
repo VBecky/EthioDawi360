@@ -1,4 +1,19 @@
+
 const BASE = 'http://localhost:4000/api';
+
+export const API_ORIGIN = BASE.replace(/\/api\/?$/, '');
+
+export function resolveImageUrl(imageUrl?: string | null): string {
+  if (!imageUrl) return '';
+
+  // Keep complete URLs unchanged.
+  if (/^(https?:\/\/|data:|blob:)/i.test(imageUrl)) {
+    return imageUrl;
+  }
+
+  // Convert backend-relative paths to full URLs.
+  return `${API_ORIGIN}/${imageUrl.replace(/^\/+/, '')}`;
+}
 
 export async function api<T>(
   path: string,
@@ -15,13 +30,11 @@ export async function api<T>(
     },
   });
 
-  // Handle successful responses that contain no body.
   if (response.status === 204) {
     return undefined as T;
   }
 
   const contentType = response.headers.get('content-type') || '';
-
   let data: any;
 
   if (contentType.includes('application/json')) {
@@ -40,10 +53,7 @@ export async function api<T>(
   return data as T;
 }
 
-export const getDestinations = (
-  q = '',
-  category = '',
-) =>
+export const getDestinations = (q = '', category = '') =>
   api<any[]>(
     `/destinations?${new URLSearchParams({
       ...(q ? { q } : {}),
