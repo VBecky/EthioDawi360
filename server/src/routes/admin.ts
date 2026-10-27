@@ -1,8 +1,8 @@
-
 import { Router } from "express";
 import { z } from "zod";
 import { prisma } from "../db";
 import { auth, roles } from "../middleware/auth";
+import bcrypt from "bcryptjs";
 
 const r = Router();
 
@@ -119,6 +119,105 @@ r.get("/providers", async (_req, res) => {
     sendError(res, error, "Unable to load providers.");
   }
 });
+
+
+const providerAccountSchema = z.object({
+  name: z.string().trim().min(2).max(150),
+  email: z.string().trim().email().max(254).transform((value) => value.toLowerCase()),
+  password: z.string().min(8).max(128),
+  type: z.enum(["GUIDE", "HOTEL", "RESTAURANT", "ACTIVITY", "TRANSPORT"]),
+  region: z.string().trim().min(2).max(100),
+  description: z.string().trim().min(10).max(5000),
+  imageUrl: z.string().trim().url(),
+  priceFrom: z.number().int().nonnegative(),
+  destinationId: z.string().trim().optional(),
+});
+
+// Create a provider account and its linked provider profile.
+// The router already applies auth and roles("ADMIN") to every route.
+r.post("/providers", async (req, res) => {
+  try {
+    const input = providerAccountSchema.parse(req.body);
+
+    const existingUser = await prisma.user.findUnique({
+      where: { email: input.email },
+      select: { id: true },
+    });
+
+    if (existingUser) {
+      return res.status(409).json({
+        message: "An account with this email already exists.",
+      });
+    }
+
+    const passwordHash = await bcrypt.hash(input.password, 10);
+
+    const result = await prisma.$transaction(async (tx) => {
+      const user = await tx.user.create({
+        data: {
+          name: input.name,
+          email: input.email,
+          passwordHash,
+          role: "PROVIDER",
+        },
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          role: true,
+        },
+      });
+
+      const provider = await tx.provider.create({
+        data: {
+          name: input.name,
+          type: input.type,
+          region: input.region,
+          description: input.description,
+          imageUrl: input.imageUrl,
+          priceFrom: input.priceFrom,
+          verified: false,
+          ownerId: user.id,
+          ...(input.destinationId
+            ? { destinationId: input.destinationId }
+            : {}),
+        },
+      });
+
+      return { user, provider };
+    });
+
+    return res.status(201).json({
+      message: "Provider account created successfully.",
+      user: result.user,
+      provider: result.provider,
+    });
+  } catch (error) {
+    if (error instanceof z.ZodError) {
+      return res.status(400).json({
+        message: "Please check the provider account details.",
+        errors: error.issues,
+      });
+    }
+
+    if (
+      error &&
+      typeof error === "object" &&
+      "code" in error &&
+      (error as { code?: string }).code === "P2002"
+    ) {
+      return res.status(409).json({
+        message: "An account with this email already exists.",
+      });
+    }
+
+    console.error("Unable to create provider account:", error);
+    return res.status(500).json({
+      message: "Unable to create provider account.",
+    });
+  }
+});
+
 
 // Provider verification
 r.patch("/providers/:id/verification", async (req, res) => {

@@ -58,6 +58,34 @@ type DestinationForm = {
   difficultyLevel: string;
 };
 
+type Provider = {
+  id: string;
+  name: string;
+  type: "GUIDE" | "HOTEL" | "RESTAURANT" | "ACTIVITY" | "TRANSPORT";
+  region: string;
+  description: string;
+  imageUrl: string;
+  priceFrom: number;
+  verified: boolean;
+  verificationNote?: string | null;
+  owner?: {
+    id: string;
+    name: string;
+    email: string;
+  } | null;
+};
+
+type ProviderForm = {
+  name: string;
+  email: string;
+  password: string;
+  type: Provider["type"];
+  region: string;
+  description: string;
+  imageUrl: string;
+  priceFrom: string;
+};
+
 const emptyForm: DestinationForm = {
   name: "",
   slug: "",
@@ -75,6 +103,17 @@ const emptyForm: DestinationForm = {
   difficultyLevel: "",
 };
 
+const emptyProviderForm: ProviderForm = {
+  name: "",
+  email: "",
+  password: "",
+  type: "GUIDE",
+  region: "",
+  description: "",
+  imageUrl: "",
+  priceFrom: "0",
+};
+
 function slugify(value: string) {
   return value
     .toLowerCase()
@@ -89,12 +128,24 @@ export default function Admin() {
   const [stats, setStats] = useState<any>(null);
   const [bookings, setBookings] = useState<any[]>([]);
   const [destinations, setDestinations] = useState<Destination[]>([]);
+  const [providers, setProviders] = useState<Provider[]>([]);
+
   const [search, setSearch] = useState("");
+  const [providerSearch, setProviderSearch] = useState("");
+
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [savingProvider, setSavingProvider] = useState(false);
+
   const [editing, setEditing] = useState<Destination | null>(null);
-  const [form, setForm] = useState<DestinationForm>(emptyForm);
+  const [form, setForm] = useState<DestinationForm>({ ...emptyForm });
+  const [providerForm, setProviderForm] = useState<ProviderForm>({
+    ...emptyProviderForm,
+  });
+
   const [showForm, setShowForm] = useState(false);
+  const [showProviderForm, setShowProviderForm] = useState(false);
+
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
@@ -110,16 +161,22 @@ export default function Admin() {
         return;
       }
 
-      const [nextStats, nextBookings, nextDestinations] =
-        await Promise.all([
-          api<any>("/admin/stats"),
-          api<any[]>("/admin/bookings"),
-          api<Destination[]>("/admin/destinations"),
-        ]);
+      const [
+        nextStats,
+        nextBookings,
+        nextDestinations,
+        nextProviders,
+      ] = await Promise.all([
+        api<any>("/admin/stats"),
+        api<any[]>("/admin/bookings"),
+        api<Destination[]>("/admin/destinations"),
+        api<Provider[]>("/admin/providers"),
+      ]);
 
       setStats(nextStats);
       setBookings(nextBookings);
       setDestinations(nextDestinations);
+      setProviders(nextProviders);
     } catch (err) {
       const text =
         err instanceof Error ? err.message : "Unable to load admin data.";
@@ -183,10 +240,7 @@ export default function Admin() {
     setForm({ ...emptyForm });
   }
 
-  function updateField(
-    field: keyof DestinationForm,
-    value: string,
-  ) {
+  function updateField(field: keyof DestinationForm, value: string) {
     setForm((previous) => {
       const next = { ...previous, [field]: value };
 
@@ -238,7 +292,6 @@ export default function Admin() {
       priceFrom,
       lat,
       lng,
-
       bestTimeToVisit: form.bestTimeToVisit.trim(),
       recommendedDuration: form.recommendedDuration.trim(),
       entranceFee: form.entranceFee.trim(),
@@ -314,6 +367,84 @@ export default function Admin() {
     }
   }
 
+  function updateProviderField<K extends keyof ProviderForm>(
+    field: K,
+    value: ProviderForm[K],
+  ) {
+    setProviderForm((previous) => ({
+      ...previous,
+      [field]: value,
+    }));
+  }
+
+  function openProviderForm() {
+    setProviderForm({ ...emptyProviderForm });
+    setError("");
+    setMessage("");
+    setShowProviderForm(true);
+  }
+
+  function closeProviderForm() {
+    if (savingProvider) return;
+
+    setShowProviderForm(false);
+    setProviderForm({ ...emptyProviderForm });
+  }
+
+  async function createProviderAccount(
+    event: React.FormEvent<HTMLFormElement>,
+  ) {
+    event.preventDefault();
+    setSavingProvider(true);
+    setError("");
+    setMessage("");
+
+    const priceFrom = Number(providerForm.priceFrom);
+
+    if (
+      !Number.isFinite(priceFrom) ||
+      !Number.isInteger(priceFrom) ||
+      priceFrom < 0
+    ) {
+      setError("Starting price must be a non-negative whole number.");
+      setSavingProvider(false);
+      return;
+    }
+
+    try {
+      await api("/admin/providers", {
+        method: "POST",
+        body: JSON.stringify({
+          name: providerForm.name.trim(),
+          email: providerForm.email.trim().toLowerCase(),
+          password: providerForm.password,
+          type: providerForm.type,
+          region: providerForm.region.trim(),
+          description: providerForm.description.trim(),
+          imageUrl: providerForm.imageUrl.trim(),
+          priceFrom,
+        }),
+      });
+
+      setShowProviderForm(false);
+      setProviderForm({ ...emptyProviderForm });
+
+      await loadData();
+
+      setMessage(
+        "Provider account created successfully. The provider can now sign in. Their profile remains unverified until approved.",
+      );
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Could not create the provider account.",
+      );
+    } finally {
+      setSavingProvider(false);
+    }
+  }
+
   function logout() {
     localStorage.removeItem("ethio_token");
     navigate("/");
@@ -330,6 +461,17 @@ export default function Admin() {
     ].some((value) => value?.toLowerCase().includes(query));
   });
 
+  const filteredProviders = providers.filter((provider) => {
+    const query = providerSearch.toLowerCase().trim();
+
+    return [
+      provider.name,
+      provider.owner?.email ?? "",
+      provider.region,
+      provider.type,
+    ].some((value) => value.toLowerCase().includes(query));
+  });
+
   return (
     <div className="dashboard">
       <aside className="side">
@@ -343,23 +485,29 @@ export default function Admin() {
         </Link>
 
         <div className="side-title">Platform</div>
+
         <Link className="active" to="/admin">
           <BarChart3 size={17} /> Overview
         </Link>
+
         <a href="#destinations">
           <MapPinned size={17} /> Destinations
         </a>
-        <Link to="/services">
+
+        <a href="#providers">
           <Users size={17} /> Providers
-        </Link>
+        </a>
+
         <a href="#bookings">
           <CalendarCheck size={17} /> Bookings
         </a>
+
         <a href="#bookings">
           <Flag size={17} /> Moderation
         </a>
 
         <div className="side-title">System</div>
+
         <button
           type="button"
           onClick={() =>
@@ -368,6 +516,7 @@ export default function Admin() {
         >
           <Settings size={17} /> Settings
         </button>
+
         <button type="button" onClick={logout}>
           <LogOut size={17} /> Sign out
         </button>
@@ -379,7 +528,8 @@ export default function Admin() {
             <span className="pill">ADMIN CONSOLE</span>
             <h1 className="page-title">Platform overview</h1>
             <p className="muted">
-              Manage destinations and monitor tourism platform activity.
+              Manage destinations, provider accounts, and tourism platform
+              activity.
             </p>
           </div>
 
@@ -434,13 +584,16 @@ export default function Admin() {
             return (
               <div className="stat" key={String(name)}>
                 <StatIcon size={19} color="var(--green)" />
-                <strong>{loading ? "…" : String(value ?? "—")}</strong>
+                <strong>
+                  {loading ? "…" : String(value ?? "—")}
+                </strong>
                 <small>{String(name)}</small>
               </div>
             );
           })}
         </div>
 
+        {/* Destination management */}
         <section
           id="destinations"
           className="section compact"
@@ -460,11 +613,18 @@ export default function Admin() {
           </div>
 
           <div className="card">
-            <div style={{ display: "flex", gap: 12, marginBottom: 18 }}>
+            <div
+              style={{
+                display: "flex",
+                gap: 12,
+                marginBottom: 18,
+              }}
+            >
               <Search
                 size={19}
                 style={{ flexShrink: 0, marginTop: 10 }}
               />
+
               <input
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
@@ -501,6 +661,7 @@ export default function Admin() {
                       <th style={{ padding: 12 }}>Actions</th>
                     </tr>
                   </thead>
+
                   <tbody>
                     {filteredDestinations.map((destination) => (
                       <tr key={destination.id}>
@@ -527,6 +688,7 @@ export default function Admin() {
                             ) : (
                               <ImageIcon size={24} />
                             )}
+
                             <div>
                               <strong>{destination.name}</strong>
                               <div className="muted">
@@ -535,21 +697,26 @@ export default function Admin() {
                             </div>
                           </div>
                         </td>
+
                         <td style={{ padding: 12 }}>
                           {destination.region}
                         </td>
+
                         <td style={{ padding: 12 }}>
                           {destination.category}
                         </td>
+
                         <td style={{ padding: 12 }}>
                           {Number(
                             destination.priceFrom,
                           ).toLocaleString()}{" "}
                           ETB
                         </td>
+
                         <td style={{ padding: 12 }}>
                           {destination.reviewCount ?? 0}
                         </td>
+
                         <td style={{ padding: 12 }}>
                           <div style={{ display: "flex", gap: 8 }}>
                             <button
@@ -561,6 +728,7 @@ export default function Admin() {
                             >
                               <Pencil size={15} />
                             </button>
+
                             <button
                               className="btn secondary"
                               type="button"
@@ -583,6 +751,153 @@ export default function Admin() {
           </div>
         </section>
 
+        {/* Provider management */}
+        <section
+          id="providers"
+          className="section compact"
+          style={{ scrollMarginTop: 24 }}
+        >
+          <div className="section-head">
+            <div>
+              <h2>Provider management</h2>
+              <p className="muted">
+                Create provider login accounts and monitor verification.
+              </p>
+            </div>
+
+            <button
+              className="btn"
+              type="button"
+              onClick={openProviderForm}
+            >
+              <Plus size={16} /> Create provider
+            </button>
+          </div>
+
+          <div className="card">
+            <div
+              style={{
+                display: "flex",
+                gap: 12,
+                marginBottom: 18,
+              }}
+            >
+              <Search
+                size={19}
+                style={{ flexShrink: 0, marginTop: 10 }}
+              />
+
+              <input
+                value={providerSearch}
+                onChange={(event) =>
+                  setProviderSearch(event.target.value)
+                }
+                placeholder="Search provider, email, region, or type..."
+                aria-label="Search providers"
+                style={{ width: "100%", minWidth: 0 }}
+              />
+            </div>
+
+            {loading ? (
+              <div className="empty">Loading providers…</div>
+            ) : filteredProviders.length === 0 ? (
+              <div className="empty">
+                {providerSearch
+                  ? "No providers match your search."
+                  : "No providers found. Create your first provider account."}
+              </div>
+            ) : (
+              <div style={{ overflowX: "auto" }}>
+                <table
+                  style={{
+                    width: "100%",
+                    borderCollapse: "collapse",
+                    minWidth: 700,
+                  }}
+                >
+                  <thead>
+                    <tr style={{ textAlign: "left" }}>
+                      <th style={{ padding: 12 }}>Provider</th>
+                      <th style={{ padding: 12 }}>Account email</th>
+                      <th style={{ padding: 12 }}>Service type</th>
+                      <th style={{ padding: 12 }}>Region</th>
+                      <th style={{ padding: 12 }}>Verification</th>
+                    </tr>
+                  </thead>
+
+                  <tbody>
+                    {filteredProviders.map((provider) => (
+                      <tr key={provider.id}>
+                        <td style={{ padding: 12 }}>
+                          <div
+                            style={{
+                              display: "flex",
+                              gap: 10,
+                              alignItems: "center",
+                            }}
+                          >
+                            {provider.imageUrl ? (
+                              <img
+                                src={provider.imageUrl}
+                                alt=""
+                                loading="lazy"
+                                onError={(event) => {
+                                  event.currentTarget.style.display = "none";
+                                }}
+                                style={{
+                                  width: 44,
+                                  height: 40,
+                                  objectFit: "cover",
+                                  borderRadius: 8,
+                                }}
+                              />
+                            ) : (
+                              <ImageIcon size={24} />
+                            )}
+
+                            <div>
+                              <strong>{provider.name}</strong>
+                              <div className="muted">
+                                {Number(
+                                  provider.priceFrom,
+                                ).toLocaleString()}{" "}
+                                ETB
+                              </div>
+                            </div>
+                          </div>
+                        </td>
+
+                        <td style={{ padding: 12 }}>
+                          {provider.owner?.email ?? "No linked account"}
+                        </td>
+
+                        <td style={{ padding: 12 }}>{provider.type}</td>
+
+                        <td style={{ padding: 12 }}>{provider.region}</td>
+
+                        <td style={{ padding: 12 }}>
+                          <span
+                            className={`status ${
+                              provider.verified
+                                ? "confirmed"
+                                : "pending"
+                            }`}
+                          >
+                            {provider.verified
+                              ? "Verified"
+                              : "Pending"}
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </section>
+
+        {/* Recent bookings */}
         <section
           id="bookings"
           className="section compact"
@@ -607,6 +922,7 @@ export default function Admin() {
                     <strong>
                       {booking.user?.name ?? "Unknown user"}
                     </strong>
+
                     <div className="muted">
                       {booking.provider?.name ?? "Unknown provider"} ·{" "}
                       {booking.date
@@ -616,6 +932,7 @@ export default function Admin() {
                         : "Date unavailable"}
                     </div>
                   </div>
+
                   <span
                     className={`status ${String(
                       booking.status ?? "",
@@ -630,6 +947,7 @@ export default function Admin() {
         </section>
       </main>
 
+      {/* Destination create/edit modal */}
       {showForm && (
         <div
           role="presentation"
@@ -673,6 +991,7 @@ export default function Admin() {
                   Enter destination details for visitors.
                 </p>
               </div>
+
               <button
                 className="btn secondary"
                 type="button"
@@ -849,9 +1168,7 @@ export default function Admin() {
                   <option value="Easy">Easy</option>
                   <option value="Moderate">Moderate</option>
                   <option value="Difficult">Difficult</option>
-                  <option value="Very difficult">
-                    Very difficult
-                  </option>
+                  <option value="Very difficult">Very difficult</option>
                 </select>
               </label>
 
@@ -919,17 +1236,264 @@ export default function Admin() {
               >
                 Cancel
               </button>
-              <button
-                className="btn"
-                type="submit"
-                disabled={saving}
-              >
+
+              <button className="btn" type="submit" disabled={saving}>
                 <Save size={16} />
                 {saving
                   ? "Saving..."
                   : editing
                     ? "Save changes"
                     : "Create destination"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Provider account creation modal */}
+      {showProviderForm && (
+        <div
+          role="presentation"
+          onMouseDown={(event) => {
+            if (
+              event.target === event.currentTarget &&
+              !savingProvider
+            ) {
+              closeProviderForm();
+            }
+          }}
+          style={{
+            position: "fixed",
+            inset: 0,
+            zIndex: 1001,
+            background: "rgba(0,0,0,.55)",
+            display: "flex",
+            justifyContent: "center",
+            alignItems: "flex-start",
+            overflowY: "auto",
+            padding: 20,
+          }}
+        >
+          <form
+            className="card"
+            onSubmit={createProviderAccount}
+            style={{
+              width: "100%",
+              maxWidth: 760,
+              margin: "24px auto",
+              padding: 24,
+              background: "var(--surface, #fff)",
+            }}
+          >
+            <div className="section-head">
+              <div>
+                <h2>Create provider account</h2>
+                <p className="muted">
+                  Create login credentials and a linked service profile.
+                </p>
+              </div>
+
+              <button
+                className="btn secondary"
+                type="button"
+                disabled={savingProvider}
+                onClick={closeProviderForm}
+                aria-label="Close provider form"
+              >
+                <X size={17} />
+              </button>
+            </div>
+
+            {error && (
+              <p role="alert" style={{ color: "#b42318" }}>
+                {error}
+              </p>
+            )}
+
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns:
+                  "repeat(auto-fit, minmax(220px, 1fr))",
+                gap: 16,
+              }}
+            >
+              <label>
+                Provider full name *
+                <input
+                  required
+                  minLength={2}
+                  maxLength={150}
+                  value={providerForm.name}
+                  onChange={(event) =>
+                    updateProviderField("name", event.target.value)
+                  }
+                />
+              </label>
+
+              <label>
+                Login email *
+                <input
+                  type="email"
+                  required
+                  maxLength={254}
+                  autoComplete="off"
+                  value={providerForm.email}
+                  onChange={(event) =>
+                    updateProviderField("email", event.target.value)
+                  }
+                />
+              </label>
+
+              <label>
+                Initial password *
+                <input
+                  type="password"
+                  required
+                  minLength={8}
+                  maxLength={128}
+                  autoComplete="new-password"
+                  value={providerForm.password}
+                  onChange={(event) =>
+                    updateProviderField("password", event.target.value)
+                  }
+                />
+                <small className="muted">
+                  At least 8 characters. Share it securely with the provider.
+                </small>
+              </label>
+
+              <label>
+                Service type *
+                <select
+                  required
+                  value={providerForm.type}
+                  onChange={(event) =>
+                    updateProviderField(
+                      "type",
+                      event.target.value as Provider["type"],
+                    )
+                  }
+                >
+                  <option value="GUIDE">Tour guide</option>
+                  <option value="HOTEL">Hotel</option>
+                  <option value="RESTAURANT">Restaurant</option>
+                  <option value="ACTIVITY">Activity</option>
+                  <option value="TRANSPORT">Transport</option>
+                </select>
+              </label>
+
+              <label>
+                Region *
+                <input
+                  required
+                  minLength={2}
+                  maxLength={100}
+                  value={providerForm.region}
+                  onChange={(event) =>
+                    updateProviderField("region", event.target.value)
+                  }
+                  placeholder="e.g. Amhara"
+                />
+              </label>
+
+              <label>
+                Starting price (ETB) *
+                <input
+                  type="number"
+                  required
+                  min="0"
+                  step="1"
+                  value={providerForm.priceFrom}
+                  onChange={(event) =>
+                    updateProviderField("priceFrom", event.target.value)
+                  }
+                />
+              </label>
+
+              <label style={{ gridColumn: "1 / -1" }}>
+                Service image URL *
+                <input
+                  type="url"
+                  required
+                  value={providerForm.imageUrl}
+                  onChange={(event) =>
+                    updateProviderField("imageUrl", event.target.value)
+                  }
+                  placeholder="https://example.com/service.jpg"
+                />
+              </label>
+
+              {providerForm.imageUrl && (
+                <div style={{ gridColumn: "1 / -1" }}>
+                  <p className="muted">Image preview</p>
+                  <img
+                    src={providerForm.imageUrl}
+                    alt="Provider service preview"
+                    style={{
+                      width: "100%",
+                      maxHeight: 220,
+                      objectFit: "cover",
+                      borderRadius: 10,
+                    }}
+                    onError={(event) => {
+                      event.currentTarget.style.display = "none";
+                    }}
+                  />
+                </div>
+              )}
+
+              <label style={{ gridColumn: "1 / -1" }}>
+                Service description *
+                <textarea
+                  required
+                  minLength={10}
+                  maxLength={5000}
+                  rows={4}
+                  value={providerForm.description}
+                  onChange={(event) =>
+                    updateProviderField(
+                      "description",
+                      event.target.value,
+                    )
+                  }
+                  placeholder="Describe the services this provider offers..."
+                  style={{ width: "100%", resize: "vertical" }}
+                />
+              </label>
+            </div>
+
+            <p className="muted" style={{ marginTop: 16 }}>
+              New provider profiles are created as unverified. You can verify
+              them separately through provider verification management.
+            </p>
+
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "flex-end",
+                gap: 10,
+                marginTop: 22,
+              }}
+            >
+              <button
+                className="btn secondary"
+                type="button"
+                onClick={closeProviderForm}
+                disabled={savingProvider}
+              >
+                Cancel
+              </button>
+
+              <button
+                className="btn"
+                type="submit"
+                disabled={savingProvider}
+              >
+                <Save size={16} />
+                {savingProvider
+                  ? "Creating account..."
+                  : "Create provider account"}
               </button>
             </div>
           </form>

@@ -1,4 +1,3 @@
-
 import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
@@ -14,6 +13,7 @@ import bookings from './routes/bookings';
 import admin from './routes/admin';
 
 const app = express();
+
 
 app.use(
   cors({
