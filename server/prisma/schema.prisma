@@ -37,126 +37,182 @@ enum NotificationType {
 }
 
 model User {
-  id            String         @id @default(cuid())
-  name          String
-  email         String         @unique
-  passwordHash  String
-  role          Role           @default(TOURIST)
-  avatarUrl     String?
-  language      String         @default("en")
-  createdAt     DateTime       @default(now())
-  bookings      Booking[]
-  reviews       Review[]
-  favorites     Favorite[]
-  providers     Provider[]
-  trips         Trip[]
-  notifications Notification[]
+  id              String           @id @default(cuid())
+  name            String
+  email           String           @unique
+  passwordHash    String
+  role            Role             @default(TOURIST)
+  avatarUrl       String?
+  language        String           @default("en")
+  createdAt       DateTime         @default(now())
+  bookings        Booking[]
+  reviews         Review[]
+  providerReviews ProviderReview[]
+  favorites       Favorite[]
+  providers       Provider[]
+  trips           Trip[]
+  notifications   Notification[]
 }
 
 model Destination {
-  id                   String     @id @default(cuid())
-  name                 String
-  slug                 String     @unique
-  region               String
-  category              String
-  description           String
-  imageUrl              String
-  rating                Float      @default(0)
-  reviewCount           Int        @default(0)
-  priceFrom             Int        @default(0)
-  bestTimeToVisit       String?
-  recommendedDuration   String?
-  entranceFee           String?
-  openingHours          String?
-  difficultyLevel       String?
-  lat                   Float
-  lng                   Float
-  createdAt             DateTime   @default(now())
-  reviews               Review[]
-  favorites             Favorite[]
-  providers             Provider[]
-  tripStops             TripStop[]
+  id                  String     @id @default(cuid())
+  name                String
+  slug                String     @unique
+  region              String
+  category            String
+  description         String
+  imageUrl            String
+  rating              Float      @default(0)
+  reviewCount         Int        @default(0)
+  priceFrom           Int        @default(0)
+  bestTimeToVisit     String?
+  recommendedDuration String?
+  entranceFee         String?
+  openingHours        String?
+  difficultyLevel     String?
+  lat                 Float
+  lng                 Float
+  createdAt           DateTime   @default(now())
+  reviews             Review[]
+  favorites           Favorite[]
+  providers           Provider[]
+  tripStops           TripStop[]
 }
 
 model Provider {
-  id               String       @id @default(cuid())
+  id               String           @id @default(cuid())
   name             String
   type             ProviderType
   region           String
   description      String
   imageUrl         String
-  rating           Float        @default(0)
-  priceFrom        Int          @default(0)
-  verified         Boolean      @default(false)
+  rating           Float            @default(0)
+  priceFrom        Int              @default(0)
+  verified         Boolean          @default(false)
   verificationNote String?
   ownerId          String?
-  owner            User?        @relation(fields: [ownerId], references: [id])
+  owner            User?            @relation(fields: [ownerId], references: [id])
   bookings         Booking[]
-  
-  // Added relation field to resolve Destination backlink conflict
-  destinationId    String?
-  destination      Destination? @relation(fields: [destinationId], references: [id])
+  roomTypes        RoomType[]
+  reviews          ProviderReview[]
+
+  destinationId String?
+  destination   Destination? @relation(fields: [destinationId], references: [id])
+
+  @@index([destinationId, type])
+}
+
+model RoomType {
+  id            String   @id @default(cuid())
+  providerId    String
+  name          String
+  description   String?
+  pricePerNight Int
+  maxAdults     Int      @default(2)
+  maxChildren   Int      @default(0)
+  totalRooms    Int      @default(1)
+  amenities     String[] @default([])
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now())
+
+  provider Provider  @relation(fields: [providerId], references: [id], onDelete: Cascade)
+  bookings Booking[]
+
+  @@index([providerId, isActive])
 }
 
 model Booking {
-  id         String        @id @default(cuid())
+  id         String @id @default(cuid())
   userId     String
   providerId String
-  date       DateTime
-  guests     Int           @default(1)
-  status     BookingStatus @default(PENDING)
-  note       String?
-  createdAt  DateTime      @default(now())
-  user       User          @relation(fields: [userId], references: [id])
-  provider   Provider      @relation(fields: [providerId], references: [id])
+
+  // Retained for compatibility with existing bookings.
+  date DateTime
+
+  guests    Int           @default(1)
+  status    BookingStatus @default(PENDING)
+  note      String?
+  createdAt DateTime      @default(now())
+
+  // Hotel reservation fields.
+  checkIn    DateTime?
+  checkOut   DateTime?
+  rooms      Int       @default(1)
+  roomTypeId String?
+
+  user     User      @relation(fields: [userId], references: [id])
+  provider Provider  @relation(fields: [providerId], references: [id])
+  roomType RoomType? @relation(fields: [roomTypeId], references: [id])
+
+  @@index([providerId, checkIn, checkOut, status])
+  @@index([roomTypeId, checkIn, checkOut, status])
 }
 
 model Review {
-  id            String      @id @default(cuid())
+  id            String   @id @default(cuid())
   userId        String
   destinationId String
   rating        Int
   body          String
-  createdAt     DateTime    @default(now())
-  user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
-  destination   Destination @relation(fields: [destinationId], references: [id], onDelete: Cascade)
+  createdAt     DateTime @default(now())
+
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  destination Destination @relation(fields: [destinationId], references: [id], onDelete: Cascade)
 
   @@unique([userId, destinationId])
   @@index([destinationId, createdAt])
 }
 
+model ProviderReview {
+  id         String   @id @default(cuid())
+  userId     String
+  providerId String
+  rating     Int
+  body       String
+  createdAt  DateTime @default(now())
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  provider Provider @relation(fields: [providerId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, providerId])
+  @@index([providerId, createdAt])
+}
+
 model Favorite {
-  id            String      @id @default(cuid())
+  id            String   @id @default(cuid())
   userId        String
   destinationId String
-  createdAt     DateTime    @default(now())
-  user          User        @relation(fields: [userId], references: [id])
-  destination   Destination @relation(fields: [destinationId], references: [id])
+  createdAt     DateTime @default(now())
+
+  user        User        @relation(fields: [userId], references: [id])
+  destination Destination @relation(fields: [destinationId], references: [id])
 
   @@unique([userId, destinationId])
 }
 
 model Trip {
-  id        String     @id @default(cuid())
+  id        String    @id @default(cuid())
   userId    String
   name      String
   startDate DateTime?
   endDate   DateTime?
   budget    Int?
-  createdAt DateTime   @default(now())
-  user      User       @relation(fields: [userId], references: [id])
-  stops     TripStop[]
+  createdAt DateTime  @default(now())
+
+  user  User       @relation(fields: [userId], references: [id])
+  stops TripStop[]
 }
 
 model TripStop {
-  id            String      @id @default(cuid())
+  id            String  @id @default(cuid())
   tripId        String
   destinationId String
-  day           Int         @default(1)
-  position      Int         @default(0)
+  day           Int     @default(1)
+  position      Int     @default(0)
   notes         String?
-  trip          Trip        @relation(fields: [tripId], references: [id], onDelete: Cascade)
-  destination   Destination @relation(fields: [destinationId], references: [id])
+
+  trip        Trip        @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  destination Destination @relation(fields: [destinationId], references: [id])
 
   @@unique([tripId, destinationId])
 }
@@ -169,5 +225,6 @@ model Notification {
   body      String
   read      Boolean          @default(false)
   createdAt DateTime         @default(now())
-  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }

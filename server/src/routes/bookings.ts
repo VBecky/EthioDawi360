@@ -113,10 +113,13 @@ r.patch('/:id/status', auth, async (req: AuthRequest, res) => {
   const { status } = parsed.data;
   const userId = req.user!.id;
   const role = req.user!.role;
+  const bookingId = Array.isArray(req.params.id)
+    ? req.params.id[0]
+    : req.params.id;
 
   try {
     const booking = await prisma.booking.findUnique({
-      where: { id: req.params.id },
+      where: { id: bookingId },
       include: { provider: true },
     });
 
@@ -124,9 +127,17 @@ r.patch('/:id/status', auth, async (req: AuthRequest, res) => {
       return res.status(404).json({ message: 'Booking not found.' });
     }
 
+    const provider = await prisma.provider.findUnique({
+      where: { id: booking.providerId },
+    });
+
+    if (!provider) {
+      return res.status(404).json({ message: 'Provider not found.' });
+    }
+
     const isAdmin = role === 'ADMIN';
     const isTourist = booking.userId === userId;
-    const isProviderOwner = booking.provider.ownerId === userId;
+    const isProviderOwner = provider.ownerId === userId;
 
     if (!isAdmin && !isTourist && !isProviderOwner) {
       return res.status(403).json({
@@ -169,7 +180,7 @@ r.patch('/:id/status', auth, async (req: AuthRequest, res) => {
       });
 
       const recipientId = isTourist
-        ? booking.provider.ownerId
+        ? provider.ownerId
         : booking.userId;
 
       if (recipientId && recipientId !== userId) {
@@ -178,7 +189,7 @@ r.patch('/:id/status', auth, async (req: AuthRequest, res) => {
             userId: recipientId,
             type: 'BOOKING',
             title: 'Booking status updated',
-            body: `Your booking with ${booking.provider.name} is now ${status.toLowerCase()}.`,
+            body: `Your booking with ${provider.name} is now ${status.toLowerCase()}.`,
           },
         });
       }

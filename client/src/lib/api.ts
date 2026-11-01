@@ -64,10 +64,15 @@ export const getDestinations = (q = '', category = '') =>
 export const getDestination = (slug: string) =>
   api<any>(`/destinations/${encodeURIComponent(slug)}`);
 
-export const getProviders = (type = '') =>
+
+export const getProviders = (type = '', destination = '') =>
   api<any[]>(
-    `/providers${type ? `?type=${encodeURIComponent(type)}` : ''}`,
+    `/providers?${new URLSearchParams({
+      ...(type ? { type } : {}),
+      ...(destination ? { destination } : {}),
+    }).toString()}`,
   );
+
 
 export const getBookings = () =>
   api<any[]>('/bookings/mine');
