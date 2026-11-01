@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import {
   ArrowLeft,
   ArrowUpRight,
@@ -154,6 +154,7 @@ function InfoCard({
 
 export default function DestinationDetail() {
   const { slug } = useParams<{ slug: string }>();
+  const navigate = useNavigate();
 
   const [destination, setDestination] =
     useState<DestinationData | null>(null);
@@ -466,12 +467,6 @@ export default function DestinationDetail() {
           item.trim().length > 0
       )
     : [];
-
-  const directionsUrl = hasCoordinates
-    ? `https://www.google.com/maps/dir/?api=1&destination=${latitude},${longitude}`
-    : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
-        `${name}${region ? `, ${region}` : ""}, Ethiopia`
-      )}`;
 
   return (
     <main
@@ -1220,17 +1215,20 @@ export default function DestinationDetail() {
                     Explore site map
                   </Link>
 
-                  <a
-                    href={directionsUrl}
-                    target="_blank"
-                    rel="noreferrer"
+                  <button
+                    type="button"
                     className="btn primary"
-                    style={{ textDecoration: "none" }}
+                    disabled={!hasCoordinates}
+                    onClick={() =>
+                      navigate(`/map?destination=${encodeURIComponent(
+                        String(destination.slug || slug)
+                      )}&directions=1`)
+                    }
                   >
                     <Navigation size={16} />
                     Get directions
                     <ArrowUpRight size={15} />
-                  </a>
+                  </button>
                 </div>
               </div>
             </section>
