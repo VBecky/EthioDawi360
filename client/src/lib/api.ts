@@ -65,13 +65,43 @@ export const getDestination = (slug: string) =>
   api<any>(`/destinations/${encodeURIComponent(slug)}`);
 
 
-export const getProviders = (type = '', destination = '') =>
-  api<any[]>(
-    `/providers?${new URLSearchParams({
-      ...(type ? { type } : {}),
-      ...(destination ? { destination } : {}),
-    }).toString()}`,
-  );
+export type ProviderSearchParams = {
+  type?: string;
+  destination?: string;
+  checkIn?: string;
+  checkOut?: string;
+  adults?: number;
+  children?: number;
+  rooms?: number;
+};
+
+export const getProviders = (
+  type = '',
+  destination = '',
+  search: Omit<ProviderSearchParams, 'type' | 'destination'> = {},
+) => {
+  const params = new URLSearchParams();
+
+  if (type) params.set('type', type);
+  if (destination) params.set('destination', destination);
+
+  if (search.checkIn) params.set('checkIn', search.checkIn);
+  if (search.checkOut) params.set('checkOut', search.checkOut);
+
+  if (search.adults !== undefined) {
+    params.set('adults', String(search.adults));
+  }
+
+  if (search.children !== undefined) {
+    params.set('children', String(search.children));
+  }
+
+  if (search.rooms !== undefined) {
+    params.set('rooms', String(search.rooms));
+  }
+
+  return api<any[]>(`/providers?${params.toString()}`);
+};
 
 
 export const getBookings = () =>
