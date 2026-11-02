@@ -6,34 +6,19 @@ import {
   MapPin,
   Star,
   ShieldCheck,
-  ArrowRight,
-  SlidersHorizontal,
   RefreshCw,
   CalendarDays,
   Users,
   BedDouble,
+  ArrowRight,
 } from 'lucide-react';
 import { getDestinations, getProviders } from '../lib/api';
-
-type RoomType = {
-  id: string;
-  name: string;
-  description?: string | null;
-  pricePerNight: number | string;
-  maxAdults: number;
-  maxChildren: number;
-  totalRooms: number;
-  availableRooms: number | null;
-  availableForSearch: boolean;
-  amenities: string[];
-};
 
 type Provider = {
   id: string;
   name: string;
   type: string;
   region: string;
-  description: string;
   imageUrl?: string | null;
   rating?: number | null;
   priceFrom?: number | null;
@@ -44,8 +29,6 @@ type Provider = {
     slug: string;
     region?: string;
   } | null;
-  roomTypes?: RoomType[];
-  availableForSearch?: boolean | null;
 };
 
 type Destination = {
@@ -53,23 +36,6 @@ type Destination = {
   name: string;
   slug: string;
   region?: string;
-};
-
-const categories = [
-  { label: 'All services', value: 'ALL' },
-  { label: 'Tour guides', value: 'GUIDE' },
-  { label: 'Hotels & stays', value: 'HOTEL' },
-  { label: 'Restaurants', value: 'RESTAURANT' },
-  { label: 'Activities', value: 'ACTIVITY' },
-  { label: 'Transport', value: 'TRANSPORT' },
-];
-
-const categoryNames: Record<string, string> = {
-  GUIDE: 'Tour guide',
-  HOTEL: 'Hotel & stay',
-  RESTAURANT: 'Restaurant',
-  ACTIVITY: 'Activity',
-  TRANSPORT: 'Transport',
 };
 
 function getToday() {
@@ -82,12 +48,10 @@ function getToday() {
 }
 
 export default function Services() {
-  const [providers, setProviders] = useState<Provider[]>([]);
+  const [hotels, setHotels] = useState<Provider[]>([]);
   const [destinations, setDestinations] = useState<Destination[]>([]);
 
   const [search, setSearch] = useState('');
-  const [category, setCategory] = useState('ALL');
-
   const [destination, setDestination] = useState('');
   const [checkIn, setCheckIn] = useState('');
   const [checkOut, setCheckOut] = useState('');
@@ -99,16 +63,16 @@ export default function Services() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  async function loadProviders(type = '') {
+  async function loadHotels() {
     setLoading(true);
     setError('');
 
     try {
-      const result = await getProviders(type);
-      setProviders(Array.isArray(result) ? result : []);
+      const result = await getProviders('HOTEL');
+      setHotels(Array.isArray(result) ? result : []);
     } catch {
       setError(
-        'We could not load services. Check your connection to the server and try again.',
+        'We could not load hotels. Check your connection to the server and try again.',
       );
     } finally {
       setLoading(false);
@@ -116,7 +80,7 @@ export default function Services() {
   }
 
   useEffect(() => {
-    void loadProviders();
+    void loadHotels();
 
     getDestinations()
       .then((result) => {
@@ -127,19 +91,9 @@ export default function Services() {
       });
   }, []);
 
-  async function handleCategoryChange(value: string) {
-    setCategory(value);
-    setSearch('');
-    setHotelSearchActive(false);
-
-    if (value === 'HOTEL') {
-      await loadProviders('HOTEL');
-    } else {
-      await loadProviders(value === 'ALL' ? '' : value);
-    }
-  }
-
-  async function handleHotelSearch(event: React.FormEvent<HTMLFormElement>) {
+  async function handleHotelSearch(
+    event: React.FormEvent<HTMLFormElement>,
+  ) {
     event.preventDefault();
 
     if (!checkIn || !checkOut) {
@@ -165,7 +119,7 @@ export default function Services() {
         rooms,
       });
 
-      setProviders(Array.isArray(result) ? result : []);
+      setHotels(Array.isArray(result) ? result : []);
     } catch (err) {
       setError(
         err instanceof Error
@@ -186,36 +140,32 @@ export default function Services() {
     setRooms(1);
     setHotelSearchActive(false);
     setSearch('');
-    await loadProviders('HOTEL');
+    await loadHotels();
   }
 
-  const filteredProviders = useMemo(() => {
+  const filteredHotels = useMemo(() => {
     const term = search.trim().toLowerCase();
 
-    return providers.filter((provider) => {
-      const matchesCategory =
-        category === 'ALL' || provider.type === category;
-
+    return hotels.filter((hotel) => {
       const searchableText = [
-        provider.name,
-        provider.type,
-        provider.region,
-        provider.description,
-        provider.destination?.name,
+        hotel.name,
+        hotel.region,
+        hotel.destination?.name,
       ]
         .filter(Boolean)
         .join(' ')
         .toLowerCase();
 
-      return matchesCategory && searchableText.includes(term);
+      return searchableText.includes(term);
     });
-  }, [providers, search, category]);
+  }, [hotels, search]);
 
   return (
     <main className="section">
       <div className="container">
+        {/* Page heading */}
         <div style={{ maxWidth: 760, marginBottom: 32 }}>
-          <span className="pill">TRAVEL SERVICES</span>
+          <span className="pill">HOTELS & ACCOMMODATION</span>
 
           <h1
             style={{
@@ -224,232 +174,166 @@ export default function Services() {
               margin: '16px 0',
             }}
           >
-            Make your Ethiopian journey extraordinary.
+            Find your perfect stay in Ethiopia.
           </h1>
 
           <p className="muted">
-            Discover local guides, places to stay, restaurants and experiences.
-            Find the right services and send a booking request to your chosen
-            provider.
+            Discover accommodation added by local hotel providers.
+            Explore hotels, compare prices and find the right place
+            for your journey.
           </p>
         </div>
 
-        {/* Category and general search */}
-        <div className="card" style={{ padding: 20, marginBottom: 20 }}>
+        {/* Hotel search */}
+        <form
+          className="card"
+          onSubmit={handleHotelSearch}
+          style={{
+            padding: 22,
+            marginBottom: 24,
+            display: 'grid',
+            gap: 18,
+          }}
+        >
+          <div>
+            <h2 style={{ margin: '0 0 6px' }}>
+              Find your accommodation
+            </h2>
+            <p className="muted" style={{ margin: 0 }}>
+              Choose your destination, travel dates and guests.
+            </p>
+          </div>
+
           <div
             style={{
-              display: 'flex',
+              display: 'grid',
+              gridTemplateColumns:
+                'repeat(auto-fit, minmax(min(100%, 190px), 1fr))',
               gap: 14,
-              flexWrap: 'wrap',
-              alignItems: 'center',
             }}
           >
-            <div style={{ position: 'relative', flex: '1 1 260px' }}>
-              <Search
-                size={19}
-                style={{
-                  position: 'absolute',
-                  left: 14,
-                  top: '50%',
-                  transform: 'translateY(-50%)',
-                }}
-              />
+            <label style={{ display: 'grid', gap: 7 }}>
+              <span style={{ fontWeight: 600 }}>
+                <MapPin size={15} style={{ verticalAlign: 'middle' }} /> Destination
+              </span>
+
+              <select
+                value={destination}
+                onChange={(event) => setDestination(event.target.value)}
+                style={fieldStyle}
+              >
+                <option value="">All destinations</option>
+                {destinations.map((item) => (
+                  <option key={item.id} value={item.slug}>
+                    {item.name}
+                    {item.region ? `, ${item.region}` : ''}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label style={{ display: 'grid', gap: 7 }}>
+              <span style={{ fontWeight: 600 }}>
+                <CalendarDays size={15} style={{ verticalAlign: 'middle' }} /> Check-in
+              </span>
 
               <input
-                aria-label="Search services"
-                type="search"
-                placeholder="Search by name, location or service..."
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                style={{
-                  width: '100%',
-                  boxSizing: 'border-box',
-                  padding: '13px 14px 13px 43px',
-                  borderRadius: 10,
-                  border: '1px solid var(--border, #deded5)',
-                  background: 'var(--surface, #fff)',
-                  color: 'inherit',
-                }}
+                type="date"
+                required
+                min={getToday()}
+                value={checkIn}
+                onChange={(event) => setCheckIn(event.target.value)}
+                style={fieldStyle}
               />
-            </div>
+            </label>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
-              <SlidersHorizontal size={18} />
-              <span className="muted">Filter:</span>
-            </div>
+            <label style={{ display: 'grid', gap: 7 }}>
+              <span style={{ fontWeight: 600 }}>
+                <CalendarDays size={15} style={{ verticalAlign: 'middle' }} /> Check-out
+              </span>
 
-            <select
-              aria-label="Filter by service category"
-              value={category}
-              onChange={(event) => void handleCategoryChange(event.target.value)}
-              style={{
-                padding: '13px 14px',
-                borderRadius: 10,
-                border: '1px solid var(--border, #deded5)',
-                background: 'var(--surface, #fff)',
-                color: 'inherit',
-                maxWidth: '100%',
-              }}
-            >
-              {categories.map((item) => (
-                <option key={item.value} value={item.value}>
-                  {item.label}
-                </option>
-              ))}
-            </select>
+              <input
+                type="date"
+                required
+                min={checkIn || getToday()}
+                value={checkOut}
+                onChange={(event) => setCheckOut(event.target.value)}
+                style={fieldStyle}
+              />
+            </label>
           </div>
-        </div>
 
-        {/* Hotel-specific search */}
-        {category === 'HOTEL' && (
-          <form
-            className="card"
-            onSubmit={handleHotelSearch}
+          <div
             style={{
-              padding: 22,
-              marginBottom: 30,
               display: 'grid',
-              gap: 18,
+              gridTemplateColumns:
+                'repeat(auto-fit, minmax(min(100%, 150px), 1fr))',
+              gap: 14,
             }}
           >
-            <div>
-              <h2 style={{ margin: '0 0 6px' }}>Find your accommodation</h2>
-              <p className="muted" style={{ margin: 0 }}>
-                Search hotels using your destination, travel dates and guests.
-              </p>
-            </div>
+            <label style={{ display: 'grid', gap: 7 }}>
+              <span style={{ fontWeight: 600 }}>
+                <Users size={15} style={{ verticalAlign: 'middle' }} /> Adults
+              </span>
+              <input
+                type="number"
+                min={1}
+                max={100}
+                value={adults}
+                onChange={(event) => setAdults(Number(event.target.value))}
+                style={fieldStyle}
+              />
+            </label>
 
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 190px), 1fr))',
-                gap: 14,
-              }}
+            <label style={{ display: 'grid', gap: 7 }}>
+              <span style={{ fontWeight: 600 }}>Children</span>
+              <input
+                type="number"
+                min={0}
+                max={100}
+                value={children}
+                onChange={(event) => setChildren(Number(event.target.value))}
+                style={fieldStyle}
+              />
+            </label>
+
+            <label style={{ display: 'grid', gap: 7 }}>
+              <span style={{ fontWeight: 600 }}>
+                <BedDouble size={15} style={{ verticalAlign: 'middle' }} /> Rooms
+              </span>
+              <input
+                type="number"
+                min={1}
+                max={50}
+                value={rooms}
+                onChange={(event) => setRooms(Number(event.target.value))}
+                style={fieldStyle}
+              />
+            </label>
+          </div>
+
+          <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+            <button
+              type="submit"
+              className="btn primary"
+              disabled={loading}
             >
-              <label style={{ display: 'grid', gap: 7 }}>
-                <span style={{ fontWeight: 600 }}>
-                  <MapPin size={15} style={{ verticalAlign: 'middle' }} /> Destination
-                </span>
+              <Search size={17} />
+              Search available hotels
+            </button>
 
-                <select
-                  value={destination}
-                  onChange={(event) => setDestination(event.target.value)}
-                  style={fieldStyle}
-                >
-                  <option value="">All destinations</option>
-                  {destinations.map((item) => (
-                    <option key={item.id} value={item.slug}>
-                      {item.name}
-                      {item.region ? `, ${item.region}` : ''}
-                    </option>
-                  ))}
-                </select>
-              </label>
-
-              <label style={{ display: 'grid', gap: 7 }}>
-                <span style={{ fontWeight: 600 }}>
-                  <CalendarDays size={15} style={{ verticalAlign: 'middle' }} /> Check-in
-                </span>
-
-                <input
-                  type="date"
-                  required
-                  min={getToday()}
-                  value={checkIn}
-                  onChange={(event) => setCheckIn(event.target.value)}
-                  style={fieldStyle}
-                />
-              </label>
-
-              <label style={{ display: 'grid', gap: 7 }}>
-                <span style={{ fontWeight: 600 }}>
-                  <CalendarDays size={15} style={{ verticalAlign: 'middle' }} /> Check-out
-                </span>
-
-                <input
-                  type="date"
-                  required
-                  min={checkIn || getToday()}
-                  value={checkOut}
-                  onChange={(event) => setCheckOut(event.target.value)}
-                  style={fieldStyle}
-                />
-              </label>
-            </div>
-
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 150px), 1fr))',
-                gap: 14,
-              }}
-            >
-              <label style={{ display: 'grid', gap: 7 }}>
-                <span style={{ fontWeight: 600 }}>
-                  <Users size={15} style={{ verticalAlign: 'middle' }} /> Adults
-                </span>
-                <input
-                  type="number"
-                  min={1}
-                  max={100}
-                  value={adults}
-                  onChange={(event) => setAdults(Number(event.target.value))}
-                  style={fieldStyle}
-                />
-              </label>
-
-              <label style={{ display: 'grid', gap: 7 }}>
-                <span style={{ fontWeight: 600 }}>Children</span>
-                <input
-                  type="number"
-                  min={0}
-                  max={100}
-                  value={children}
-                  onChange={(event) => setChildren(Number(event.target.value))}
-                  style={fieldStyle}
-                />
-              </label>
-
-              <label style={{ display: 'grid', gap: 7 }}>
-                <span style={{ fontWeight: 600 }}>
-                  <BedDouble size={15} style={{ verticalAlign: 'middle' }} /> Rooms
-                </span>
-                <input
-                  type="number"
-                  min={1}
-                  max={50}
-                  value={rooms}
-                  onChange={(event) => setRooms(Number(event.target.value))}
-                  style={fieldStyle}
-                />
-              </label>
-            </div>
-
-            <div
-              style={{
-                display: 'flex',
-                gap: 12,
-                flexWrap: 'wrap',
-              }}
-            >
-              <button type="submit" className="btn primary" disabled={loading}>
-                <Search size={17} />
-                Search available hotels
+            {hotelSearchActive && (
+              <button
+                type="button"
+                className="btn secondary"
+                onClick={() => void clearHotelSearch()}
+                disabled={loading}
+              >
+                Clear hotel search
               </button>
-
-              {hotelSearchActive && (
-                <button
-                  type="button"
-                  className="btn secondary"
-                  onClick={() => void clearHotelSearch()}
-                  disabled={loading}
-                >
-                  Clear hotel search
-                </button>
-              )}
-            </div>
-          </form>
-        )}
+            )}
+          </div>
+        </form>
 
         {/* Results heading */}
         <div
@@ -463,75 +347,89 @@ export default function Services() {
           }}
         >
           <div>
-            <h2>
-              {category === 'HOTEL' ? 'Hotels & accommodation' : 'Explore services'}
-            </h2>
-
+            <h2>Available hotels</h2>
             <p className="muted">
               {loading
-                ? 'Loading available services...'
-                : `${filteredProviders.length} ${
-                    filteredProviders.length === 1 ? 'result' : 'results'
+                ? 'Loading hotels...'
+                : `${filteredHotels.length} ${
+                    filteredHotels.length === 1 ? 'hotel' : 'hotels'
                   } found`}
             </p>
           </div>
 
-          {(search || category !== 'ALL') && (
-            <button
-              type="button"
-              className="btn secondary"
-              onClick={() => {
-                setSearch('');
-                void handleCategoryChange('ALL');
+          <div
+            style={{
+              position: 'relative',
+              flex: '0 1 300px',
+              minWidth: 0,
+            }}
+          >
+            <Search
+              size={18}
+              style={{
+                position: 'absolute',
+                left: 13,
+                top: '50%',
+                transform: 'translateY(-50%)',
               }}
-            >
-              Clear filters
-            </button>
-          )}
+            />
+            <input
+              aria-label="Search hotels"
+              type="search"
+              placeholder="Search hotels or destinations..."
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              style={{
+                ...fieldStyle,
+                paddingLeft: 40,
+              }}
+            />
+          </div>
         </div>
 
+        {/* Loading */}
         {loading && (
           <div className="card" style={{ padding: 32, textAlign: 'center' }}>
-            Loading services from the server...
+            Loading hotels from the server...
           </div>
         )}
 
+        {/* Error */}
         {!loading && error && (
           <div className="notice" role="alert">
-            <h3>Services unavailable</h3>
+            <h3>Hotels unavailable</h3>
             <p>{error}</p>
             <button
               type="button"
               className="btn primary"
-              onClick={() =>
-                void loadProviders(category === 'ALL' ? '' : category)
-              }
+              onClick={() => void loadHotels()}
             >
               <RefreshCw size={16} /> Try again
             </button>
           </div>
         )}
 
-        {!loading && !error && filteredProviders.length === 0 && (
+        {/* Empty state */}
+        {!loading && !error && filteredHotels.length === 0 && (
           <div className="card" style={{ padding: 40, textAlign: 'center' }}>
             <Search size={30} />
             <h3>
               {hotelSearchActive
                 ? 'No hotels match your search'
-                : providers.length === 0
-                  ? 'No services available yet'
-                  : 'No matching services'}
+                : hotels.length === 0
+                  ? 'No hotels available yet'
+                  : 'No matching hotels'}
             </h3>
 
             <p className="muted">
               {hotelSearchActive
                 ? 'Try different dates, another destination or fewer guests.'
-                : providers.length === 0
-                  ? 'Services will appear here when providers are available in the database.'
-                  : 'Try a different search term or select another category.'}
+                : hotels.length === 0
+                  ? 'Hotels added by providers will appear here when they become available.'
+                  : 'Try another hotel name or destination.'}
             </p>
 
-            {category === 'HOTEL' && hotelSearchActive && (
+            {hotelSearchActive && (
               <button
                 type="button"
                 className="btn secondary"
@@ -543,262 +441,167 @@ export default function Services() {
           </div>
         )}
 
-        {!loading && !error && filteredProviders.length > 0 && (
+        {/* Compact hotel cards */}
+        {!loading && !error && filteredHotels.length > 0 && (
           <div
             className="grid"
             style={{
-              gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))',
+              gridTemplateColumns:
+                'repeat(auto-fit, minmax(min(100%, 280px), 1fr))',
               gap: 24,
               alignItems: 'stretch',
             }}
           >
-            {filteredProviders.map((provider) => {
-              const roomTypes = provider.roomTypes ?? [];
+            {filteredHotels.map((hotel) => (
+              <article
+                className="card"
+                key={hotel.id}
+                style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  overflow: 'hidden',
+                  minWidth: 0,
+                }}
+              >
+                {/* Hotel image */}
+                {hotel.imageUrl ? (
+                  <img
+                    src={hotel.imageUrl}
+                    alt={hotel.name}
+                    loading="lazy"
+                    style={{
+                      width: '100%',
+                      height: 210,
+                      objectFit: 'cover',
+                    }}
+                    onError={(event) => {
+                      event.currentTarget.style.display = 'none';
+                    }}
+                  />
+                ) : (
+                  <div
+                    style={{
+                      height: 210,
+                      display: 'grid',
+                      placeItems: 'center',
+                      background: 'var(--surface, #f4f1e8)',
+                    }}
+                  >
+                    <MapPin size={32} />
+                    <span className="muted">Image not available</span>
+                  </div>
+                )}
 
-              const displayedRooms = hotelSearchActive
-                ? roomTypes.filter((room) => room.availableForSearch)
-                : roomTypes;
-
-              return (
-                <article
-                  className="card"
-                  key={provider.id}
+                <div
+                  className="card-body"
                   style={{
                     display: 'flex',
                     flexDirection: 'column',
-                    overflow: 'hidden',
-                    minWidth: 0,
+                    flex: 1,
+                    gap: 12,
                   }}
                 >
-                  {provider.imageUrl ? (
-                    <img
-                      src={provider.imageUrl}
-                      alt={provider.name}
-                      loading="lazy"
-                      style={{
-                        width: '100%',
-                        height: 220,
-                        objectFit: 'cover',
-                      }}
-                      onError={(event) => {
-                        event.currentTarget.style.display = 'none';
-                      }}
-                    />
-                  ) : (
-                    <div
-                      aria-label="No provider image available"
-                      style={{
-                        height: 150,
-                        display: 'grid',
-                        placeItems: 'center',
-                        background: 'var(--surface, #f4f1e8)',
-                      }}
-                    >
-                      <MapPin size={32} />
-                      <span className="muted">Image not available</span>
-                    </div>
-                  )}
-
+                  {/* Category and verification */}
                   <div
-                    className="card-body"
                     style={{
                       display: 'flex',
-                      flexDirection: 'column',
-                      flex: 1,
-                      gap: 12,
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      gap: 8,
                     }}
                   >
-                    <div
-                      style={{
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        gap: 8,
-                        alignItems: 'center',
-                        flexWrap: 'wrap',
-                      }}
-                    >
-                      <span className="pill">
-                        {categoryNames[provider.type] ?? provider.type}
-                      </span>
+                    <span className="pill">Hotel</span>
 
-                      {provider.verified && (
-                        <span
-                          style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: 4,
-                            fontSize: 12,
-                          }}
-                          title="Verified provider"
-                        >
-                          <ShieldCheck size={15} />
-                          Verified
-                        </span>
-                      )}
-                    </div>
-
-                    <h3 style={{ margin: 0 }}>{provider.name}</h3>
-
-                    <p
-                      className="muted"
-                      style={{
-                        display: 'flex',
-                        gap: 6,
-                        alignItems: 'center',
-                        margin: 0,
-                      }}
-                    >
-                      <MapPin size={15} />
-                      {provider.destination?.name ||
-                        provider.region ||
-                        'Location not specified'}
-                    </p>
-
-                    <p
-                      className="muted"
-                      style={{
-                        margin: 0,
-                        overflowWrap: 'anywhere',
-                      }}
-                    >
-                      {provider.description || 'No description provided yet.'}
-                    </p>
-
-                    <div
-                      style={{
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                        gap: 10,
-                        flexWrap: 'wrap',
-                      }}
-                    >
+                    {hotel.verified && (
                       <span
                         style={{
                           display: 'inline-flex',
                           alignItems: 'center',
-                          gap: 5,
+                          gap: 4,
+                          fontSize: 12,
                         }}
+                        title="Verified provider"
                       >
-                        <Star size={16} />
-                        {typeof provider.rating === 'number' &&
-                        Number.isFinite(provider.rating) &&
-                        provider.rating > 0
-                          ? provider.rating.toFixed(1)
-                          : 'Not rated yet'}
+                        <ShieldCheck size={15} />
+                        Verified
                       </span>
-
-                      {typeof provider.priceFrom === 'number' &&
-                        provider.priceFrom > 0 && (
-                          <span className="muted">
-                            From {provider.priceFrom.toLocaleString()} ETB
-                          </span>
-                        )}
-                    </div>
-
-                    {/* Hotel room information */}
-                    {provider.type === 'HOTEL' && (
-                      <div
-                        style={{
-                          borderTop: '1px solid var(--border, #deded5)',
-                          paddingTop: 12,
-                          display: 'grid',
-                          gap: 10,
-                        }}
-                      >
-                        <strong>
-                          {displayedRooms.length > 0
-                            ? 'Available room types'
-                            : 'Room information'}
-                        </strong>
-
-                        {displayedRooms.length === 0 ? (
-                          <p className="muted" style={{ margin: 0 }}>
-                            {hotelSearchActive
-                              ? 'No room types match these dates and guest requirements.'
-                              : 'Room information has not been added yet.'}
-                          </p>
-                        ) : (
-                          displayedRooms.map((room) => (
-                            <div
-                              key={room.id}
-                              style={{
-                                background: 'var(--surface, #f8f7f2)',
-                                borderRadius: 10,
-                                padding: 12,
-                                display: 'grid',
-                                gap: 6,
-                              }}
-                            >
-                              <strong>{room.name}</strong>
-
-                              {room.description && (
-                                <span className="muted" style={{ fontSize: 13 }}>
-                                  {room.description}
-                                </span>
-                              )}
-
-                              <div
-                                style={{
-                                  display: 'flex',
-                                  justifyContent: 'space-between',
-                                  gap: 8,
-                                  flexWrap: 'wrap',
-                                }}
-                              >
-                                <strong>
-                                  {Number(room.pricePerNight).toLocaleString()} ETB
-                                  <span className="muted" style={{ fontWeight: 400 }}>
-                                    {' '}/ night
-                                  </span>
-                                </strong>
-
-                                {room.availableRooms !== null && (
-                                  <span
-                                    style={{
-                                      fontSize: 12,
-                                      color: 'var(--success, #287a48)',
-                                    }}
-                                  >
-                                    {room.availableRooms} rooms available
-                                  </span>
-                                )}
-                              </div>
-
-                              <span className="muted" style={{ fontSize: 12 }}>
-                                Up to {room.maxAdults} adults
-                                {room.maxChildren > 0
-                                  ? ` and ${room.maxChildren} children`
-                                  : ''}
-                              </span>
-                            </div>
-                          ))
-                        )}
-
-                        {!hotelSearchActive && displayedRooms.length > 0 && (
-                          <p className="muted" style={{ fontSize: 12, margin: 0 }}>
-                            Select travel dates to check room availability.
-                          </p>
-                        )}
-                      </div>
                     )}
+                  </div>
 
-                    <Link
-                      className="btn primary"
-                      to={`/hotels/${provider.id}`}
+                  {/* Hotel name */}
+                  <h3 style={{ margin: 0 }}>{hotel.name}</h3>
+
+                  {/* Location */}
+                  <p
+                    className="muted"
+                    style={{
+                      display: 'flex',
+                      gap: 6,
+                      alignItems: 'center',
+                      margin: 0,
+                    }}
+                  >
+                    <MapPin size={15} />
+                    {hotel.destination?.name ||
+                      hotel.region ||
+                      'Location not specified'}
+                  </p>
+
+                  {/* Rating and starting price */}
+                  <div
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      gap: 10,
+                      flexWrap: 'wrap',
+                    }}
+                  >
+                    <span
                       style={{
-                        width: '100%',
-                        boxSizing: 'border-box',
-                        justifyContent: 'center',
-                        marginTop: 'auto',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 5,
                       }}
                     >
-                      Request booking <ArrowRight size={16} />
-                    </Link>
+                      <Star size={16} />
+                      {typeof hotel.rating === 'number' &&
+                      Number.isFinite(hotel.rating) &&
+                      hotel.rating > 0
+                        ? hotel.rating.toFixed(1)
+                        : 'Not rated yet'}
+                    </span>
+
+                    {typeof hotel.priceFrom === 'number' &&
+                      hotel.priceFrom > 0 && (
+                        <strong>
+                          From {hotel.priceFrom.toLocaleString()} ETB
+                          <span
+                            className="muted"
+                            style={{ fontWeight: 400 }}
+                          >
+                            {' '}/ night
+                          </span>
+                        </strong>
+                      )}
                   </div>
-                </article>
-              );
-            })}
+
+                  {/* Detail button */}
+                  <Link
+                    className="btn primary"
+                    to={`/hotels/${hotel.id}`}
+                    style={{
+                      width: '100%',
+                      boxSizing: 'border-box',
+                      justifyContent: 'center',
+                      marginTop: 'auto',
+                    }}
+                  >
+                    Detail <ArrowRight size={16} />
+                  </Link>
+                </div>
+              </article>
+            ))}
           </div>
         )}
       </div>
