@@ -142,7 +142,7 @@ EthioDawi360 follows a client-server architecture.
 
 | No. | Full Name | CTC ID |
 |---|---|---|
-| 1 | [Bekuma Biranu] | [CTC-1340-26] |
+| 1 | Bekuma Biranu | CTC-1340-26 |
 
 ---
 
